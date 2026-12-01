@@ -4,7 +4,11 @@ const IRIS_BASE = { x: 669.775, y: 215.311 }; // where the iris is drawn in the 
 const REST = { x: 338, y: 262 }; // iris centre when looking straight ahead
 const REACH = { x: 64, y: 40 }; // how far the iris can travel from REST
 const NEAR = 260; // distance (in art units) at which the gaze is about two-thirds of the way out
-const IRIS_SCALE = 0.86;
+const IRIS_SCALE = 0.98;
+// The iris grows as the mouse comes near and shrinks as it moves away.
+const SIZE_NEAR = 1.14;
+const SIZE_FAR = 0.86;
+const SIZE_FALLOFF = 420; // art units: about halfway between the two sizes
 const LASH_LENGTH = 0.72; // lashes are drawn at this fraction of the original art
 
 // Blink: the lid closes across the eye's long axis, which tilts up to the right.
@@ -25,8 +29,8 @@ export function createEye(svg) {
   const iris = svg.querySelector("#iris-pupil");
   const pupil = svg.querySelector("#pupil");
   const lidParts = [svg.querySelector("#eye-art"), svg.querySelector("#lashes-top")];
-  const cur = { x: 0, y: 0, pupil: 1 };
-  const target = { x: 0, y: 0, pupil: 1 };
+  const cur = { x: 0, y: 0, pupil: 1, size: 1 };
+  const target = { x: 0, y: 0, pupil: 1, size: 1 };
   let raf = 0;
   let blinking = false;
 
@@ -34,8 +38,8 @@ export function createEye(svg) {
     const nx = cur.x / REACH.x;
     const ny = cur.y / REACH.y;
     // Foreshorten the iris as it turns away from straight ahead.
-    const sx = IRIS_SCALE * (1 - 0.22 * Math.abs(nx));
-    const sy = IRIS_SCALE * (1 - 0.15 * Math.abs(ny));
+    const sx = IRIS_SCALE * cur.size * (1 - 0.22 * Math.abs(nx));
+    const sy = IRIS_SCALE * cur.size * (1 - 0.15 * Math.abs(ny));
     setTransform(iris, REST.x + cur.x - IRIS_BASE.x, REST.y + cur.y - IRIS_BASE.y, 4, sx, sy, IRIS_BASE.x, IRIS_BASE.y);
     setTransform(pupil, 0, 0, 0, cur.pupil, cur.pupil, IRIS_BASE.x, IRIS_BASE.y);
   }
@@ -44,8 +48,12 @@ export function createEye(svg) {
     cur.x += (target.x - cur.x) * 0.25;
     cur.y += (target.y - cur.y) * 0.25;
     cur.pupil += (target.pupil - cur.pupil) * 0.08;
+    cur.size += (target.size - cur.size) * 0.12;
     const done =
-      Math.abs(target.x - cur.x) < 0.05 && Math.abs(target.y - cur.y) < 0.05 && Math.abs(target.pupil - cur.pupil) < 0.002;
+      Math.abs(target.x - cur.x) < 0.05 &&
+      Math.abs(target.y - cur.y) < 0.05 &&
+      Math.abs(target.pupil - cur.pupil) < 0.002 &&
+      Math.abs(target.size - cur.size) < 0.002;
     if (done) Object.assign(cur, target);
     draw();
     raf = done ? 0 : requestAnimationFrame(tick);
@@ -74,6 +82,7 @@ export function createEye(svg) {
     const uy = dist ? dy / dist : 0;
     target.x = ux * amount * REACH.x;
     target.y = uy * amount * REACH.y;
+    target.size = SIZE_FAR + (SIZE_NEAR - SIZE_FAR) * (SIZE_FALLOFF / (dist + SIZE_FALLOFF));
     animate();
   }
 

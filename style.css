@@ -153,11 +153,15 @@ body {
 .globe .deg .ring { box-shadow: 0 0 4px #050b14; }
 /* The real city's coordinates, beside its dot (flipped left near the right edge). */
 .globe .actual-label {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3em;
   color: var(--night-actual);
   transform: translate(16px, -50%);
 }
+.globe .actual-label.flip { align-items: flex-end; }
+.deg .row { display: inline-flex; align-items: flex-start; }
 .globe .actual-label.flip { transform: translate(calc(-100% - 16px), -50%); }
-.deg .gap { width: 0.6em; }
 /* N/S/E/W need the 14-segment face (7 segments can't draw W or a clear S). */
 .deg .hemi { font-family: "DSEG14", "DSEG7", monospace; }
 /* Degree sign drawn as a small ring (the segment font has none). */

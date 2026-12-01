@@ -1,9 +1,8 @@
-import { CAPITALS } from "./capitals.js?v=8";
-import { getPuzzle, msUntilNextPuzzle } from "./daily.js?v=8";
-import { Globe } from "./globe.js?v=8";
-import { createEye } from "./eye.js?v=8";
+import { CAPITALS } from "./capitals.js?v=9";
+import { getPuzzle, msUntilNextPuzzle } from "./daily.js?v=9";
+import { Globe } from "./globe.js?v=9";
+import { createEye } from "./eye.js?v=9";
 
-const GAME_NAME = "Capital Coords";
 const STORAGE_KEY = "capital-coords:v1";
 const MAX_SCORE = 5000;
 const SCORE_FALLOFF_KM = 1500;
@@ -86,7 +85,6 @@ const puzzle = getPuzzle(CAPITALS);
 const { capital } = puzzle;
 const store = loadStore();
 
-document.title = `${GAME_NAME} #${puzzle.number}`;
 $("#city").textContent = segmentText(capital.city);
 $("#country").textContent = capital.country === capital.city ? "" : segmentText(capital.country);
 $(".place").setAttribute("aria-label", `${capital.city}, ${capital.country}`);
@@ -167,11 +165,16 @@ function showResult(result, animate) {
   globe.reveal(capital, animate);
   eye.setPupil(0.55);
 
-  // The real city's coordinates sit beside its dot on the globe.
+  // The real city's coordinates sit beside its dot on the globe: latitude
+  // above, longitude below.
+  const row = (...nodes) => {
+    const el = document.createElement("span");
+    el.className = "row";
+    el.append(...nodes);
+    return el;
+  };
   const actual = $("#actual-value");
-  const gap = document.createElement("span");
-  gap.className = "gap";
-  actual.replaceChildren(...degNodes(capital.lat, "N", "S"), gap, ...degNodes(capital.lon, "E", "W"));
+  actual.replaceChildren(row(...degNodes(capital.lat, "N", "S")), row(...degNodes(capital.lon, "E", "W")));
   actual.setAttribute("aria-label", `${capital.city}: ${fmtDeg(capital.lat, "N", "S")}, ${fmtDeg(capital.lon, "E", "W")}`);
 }
 
