@@ -1,7 +1,7 @@
-import { CAPITALS } from "./capitals.js?v=10";
-import { getPuzzle, msUntilNextPuzzle } from "./daily.js?v=10";
-import { Globe } from "./globe.js?v=10";
-import { createEye } from "./eye.js?v=10";
+import { CAPITALS } from "./capitals.js?v=11";
+import { getPuzzle, msUntilNextPuzzle } from "./daily.js?v=11";
+import { Globe } from "./globe.js?v=11";
+import { createEye } from "./eye.js?v=11";
 
 const STORAGE_KEY = "capital-coords:v1";
 const MAX_SCORE = 5000;

@@ -160,6 +160,46 @@ export function createEye(svg) {
     next();
   }
 
+  // Fine radial fibres across the iris: pale and dark streaks, drawn once
+  // between the coloured disc and the pupil. A fixed seed keeps them the same
+  // on every visit.
+  {
+    let seed = 7;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const NS = "http://www.w3.org/2000/svg";
+    const fibres = document.createElementNS(NS, "g");
+    fibres.setAttribute("stroke-linecap", "round");
+    fibres.setAttribute("pointer-events", "none");
+    const COUNT = 110;
+    for (let i = 0; i < COUNT; i++) {
+      const a = ((i + rand() * 0.8) / COUNT) * Math.PI * 2;
+      const r0 = 24 + rand() * 10;
+      const r1 = 52 + rand() * 15;
+      const bend = (rand() - 0.5) * 0.12;
+      const pale = i % 3 !== 0;
+      const line = document.createElementNS(NS, "path");
+      const pt = (r, da = 0) =>
+        `${(IRIS_BASE.x + Math.cos(a + da) * r).toFixed(2)} ${(IRIS_BASE.y + Math.sin(a + da) * r).toFixed(2)}`;
+      line.setAttribute("d", `M${pt(r0)}Q${pt((r0 + r1) / 2, bend)} ${pt(r1)}`);
+      line.setAttribute("fill", "none");
+      line.setAttribute("stroke", pale ? "#d8e6a8" : "#0b2214");
+      line.setAttribute("stroke-opacity", (pale ? 0.1 + rand() * 0.16 : 0.18 + rand() * 0.2).toFixed(2));
+      line.setAttribute("stroke-width", (0.7 + rand() * 1.1).toFixed(2));
+      fibres.append(line);
+    }
+    // A soft amber ring around the pupil, as in most green eyes.
+    const collar = document.createElementNS(NS, "circle");
+    collar.setAttribute("cx", IRIS_BASE.x);
+    collar.setAttribute("cy", IRIS_BASE.y);
+    collar.setAttribute("r", 40);
+    collar.setAttribute("fill", "none");
+    collar.setAttribute("stroke", "#a8862f");
+    collar.setAttribute("stroke-width", 9);
+    collar.setAttribute("stroke-opacity", 0.28);
+    fibres.prepend(collar);
+    iris.insertBefore(fibres, pupil);
+  }
+
   // Shorten each lash by scaling it toward its root, where it meets the lid
   // (the first point of its path).
   for (const lash of svg.querySelectorAll(".lashes path")) {
