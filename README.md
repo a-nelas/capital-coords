@@ -5,8 +5,9 @@ A daily geography game. Each day everyone gets the same capital city. Drag the *
 ## How to play
 
 - The vertical bar sets latitude, from 90° S to 90° N. The horizontal bar sets longitude, from 180° W to 180° E.
-- For fine adjustments, use the − / + buttons (hold to repeat). Or focus a bar and use the arrow keys: 0.1° per step, or 1° with Shift.
-- You get one guess per day. It's scored out of 5,000 by great-circle distance: `5000 · e^(−km / 1500)`.
+- You can also drag on the map itself: the horizontal line moves north–south, the vertical line moves east–west, and the point moves freely in any direction.
+- Guesses are whole degrees. For fine adjustments, use the − / + buttons (hold to repeat). Or focus a bar and use the arrow keys: 1° per step, or 10° with Shift.
+- You get one guess per day. Matching the city's coordinates rounded to whole degrees is a 5,000-point bullseye. Any other guess is scored by great-circle distance: `5000 · e^(−km / 1500)`.
 - Share your result, then come back after midnight (your local time) for a new capital.
 
 ## Running locally

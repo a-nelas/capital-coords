@@ -40,18 +40,18 @@
     <section id="controls" class="controls">
       <div class="axis">
         <span class="axis-name">Latitude</span>
-        <button type="button" class="nudge" data-axis="lat" data-nudge="-0.1" aria-label="Move latitude 0.1° south">−</button>
+        <button type="button" class="nudge" data-axis="lat" data-nudge="-1" aria-label="Move latitude 1° south">−</button>
         <output id="lat-value" class="axis-value"></output>
-        <button type="button" class="nudge" data-axis="lat" data-nudge="0.1" aria-label="Move latitude 0.1° north">+</button>
+        <button type="button" class="nudge" data-axis="lat" data-nudge="1" aria-label="Move latitude 1° north">+</button>
       </div>
       <div class="axis">
         <span class="axis-name">Longitude</span>
-        <button type="button" class="nudge" data-axis="lon" data-nudge="-0.1" aria-label="Move longitude 0.1° west">−</button>
+        <button type="button" class="nudge" data-axis="lon" data-nudge="-1" aria-label="Move longitude 1° west">−</button>
         <output id="lon-value" class="axis-value"></output>
-        <button type="button" class="nudge" data-axis="lon" data-nudge="0.1" aria-label="Move longitude 0.1° east">+</button>
+        <button type="button" class="nudge" data-axis="lon" data-nudge="1" aria-label="Move longitude 1° east">+</button>
       </div>
       <button id="submit" type="button" class="primary">Lock in guess</button>
-      <p class="muted small hint">Drag the bars, or focus one and use the arrow keys (Shift for 1° steps). You get one guess a day.</p>
+      <p class="muted small hint">Drag the bars, the lines or the point on the map, or focus a bar and use the arrow keys (Shift for 10°). You get one guess a day.</p>
     </section>
 
     <section id="result" class="result" hidden aria-live="polite">

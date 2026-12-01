@@ -67,6 +67,55 @@ export class WorldMap {
     for (const f of countries) this.land.append(svgEl("path", { d: path(f) }));
   }
 
+  // Lets the player drag the horizontal line (latitude only), the vertical line
+  // (longitude only) or the point (both). `onMove` gets { lat?, lon? }.
+  enableDrag(onMove) {
+    const handles = new Map([
+      [this.crossH, { lat: true }],
+      [this.crossV, { lon: true }],
+      [this.pin, { lat: true, lon: true }],
+    ]);
+    let active = null;
+
+    const move = (e) => {
+      const r = this.container.getBoundingClientRect();
+      const fx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      const fy = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      onMove({
+        lat: active.lat ? 90 - fy * 180 : undefined,
+        lon: active.lon ? fx * 360 - 180 : undefined,
+      });
+    };
+
+    for (const [el, axes] of handles) {
+      el.classList.add("draggable");
+      el.addEventListener("pointerdown", (e) => {
+        if (this.dragDisabled || e.button > 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        el.setPointerCapture(e.pointerId);
+        active = axes;
+        this.container.classList.add("dragging");
+        move(e);
+      });
+      el.addEventListener("pointermove", (e) => {
+        if (active === axes && el.hasPointerCapture(e.pointerId)) move(e);
+      });
+      const end = (e) => {
+        if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+        active = null;
+        this.container.classList.remove("dragging");
+      };
+      el.addEventListener("pointerup", end);
+      el.addEventListener("pointercancel", end);
+    }
+  }
+
+  disableDrag() {
+    this.dragDisabled = true;
+    this.container.classList.add("locked");
+  }
+
   setCrosshair(lat, lon) {
     const { x, y } = frac(lat, lon);
     this.crossH.style.top = `${y * 100}%`;

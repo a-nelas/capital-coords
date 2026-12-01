@@ -168,6 +168,22 @@ body {
 .cross-v { top: 0; bottom: 0; width: 1.5px; transform: translateX(-50%); }
 .revealed .cross { opacity: 0.25; }
 
+/* Draggable crosshair: invisible hit areas make the thin lines and small point easy to grab. */
+.map .draggable { pointer-events: auto; touch-action: none; }
+.map .draggable::before { content: ""; position: absolute; }
+.cross-h.draggable { cursor: ns-resize; }
+.cross-h.draggable::before { left: 0; right: 0; top: -11px; bottom: -11px; }
+.cross-v.draggable { cursor: ew-resize; }
+.cross-v.draggable::before { top: 0; bottom: 0; left: -11px; right: -11px; }
+.pin-guess.draggable { cursor: grab; }
+.pin-guess.draggable::before { inset: -16px; border-radius: 50%; }
+.cross.draggable:hover, .map.dragging .cross { opacity: 1; }
+.cross-h.draggable:hover { height: 3px; }
+.cross-v.draggable:hover { width: 3px; }
+.pin-guess.draggable:hover { transform: translate(-50%, -50%) scale(1.2); }
+.map.dragging, .map.dragging .draggable { cursor: grabbing; }
+.map.locked .draggable { pointer-events: none; }
+
 .pin {
   position: absolute;
   width: 14px;
@@ -281,7 +297,7 @@ body {
   letter-spacing: 0.06em;
 }
 .axis-value {
-  min-width: 6.2em;
+  min-width: 4.5em;
   text-align: center;
   font-weight: 700;
   font-size: 1.05rem;

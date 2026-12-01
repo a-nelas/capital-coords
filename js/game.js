@@ -12,8 +12,13 @@ const SCORE_FALLOFF_KM = 1500;
 
 const $ = (sel) => document.querySelector(sel);
 
-const fmtLat = (v, dp = 1) => (v === 0 ? `${(0).toFixed(dp)}°` : `${Math.abs(v).toFixed(dp)}° ${v > 0 ? "N" : "S"}`);
-const fmtLon = (v, dp = 1) => (v === 0 ? `${(0).toFixed(dp)}°` : `${Math.abs(v).toFixed(dp)}° ${v > 0 ? "E" : "W"}`);
+// Whole degrees everywhere: the guess snaps to integers and answers are rounded for display.
+const fmtDeg = (v, pos, neg) => {
+  const r = Math.round(v);
+  return r === 0 ? "0°" : `${Math.abs(r)}° ${r > 0 ? pos : neg}`;
+};
+const fmtLat = (v) => fmtDeg(v, "N", "S");
+const fmtLon = (v) => fmtDeg(v, "E", "W");
 const tickLat = (v) => (v === 0 ? "0°" : `${Math.abs(v)}°${v > 0 ? "N" : "S"}`);
 const tickLon = (v) => (v % 60 !== 0 ? "" : v === 0 ? "0°" : `${Math.abs(v)}°${v > 0 ? "E" : "W"}`);
 const range = (from, to, step) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
@@ -27,12 +32,18 @@ function haversineKm(a, b) {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-const scoreFor = (km) => Math.round(MAX_SCORE * Math.exp(-km / SCORE_FALLOFF_KM));
 // Shortest signed longitude difference, accounting for the ±180° wrap.
 const lonDiff = (a, b) => ((((a - b) % 360) + 540) % 360) - 180;
 
+// Guesses are whole degrees, so hitting the city's nearest whole-degree
+// coordinates is a perfect answer.
+const isBullseye = (guess, target) =>
+  guess.lat === Math.round(target.lat) && Math.round(lonDiff(guess.lon, Math.round(target.lon))) === 0;
+
+const scoreFor = (km, bullseye) => (bullseye ? MAX_SCORE : Math.round(MAX_SCORE * Math.exp(-km / SCORE_FALLOFF_KM)));
+
 function rating(score) {
-  if (score >= 4900) return "Bullseye!";
+  if (score >= MAX_SCORE) return "Bullseye!";
   if (score >= 4500) return "Superb";
   if (score >= 3500) return "Great";
   if (score >= 2000) return "Good";
@@ -110,7 +121,14 @@ const lonSlider = createSlider($("#lon-slider"), {
 });
 updateGuess();
 
-// Press-and-hold fine-tune buttons (0.1° per step).
+// Dragging on the map: the horizontal line moves latitude, the vertical line
+// moves longitude, and the point moves both.
+map.enableDrag(({ lat, lon }) => {
+  if (lat !== undefined) latSlider.set(lat);
+  if (lon !== undefined) lonSlider.set(lon);
+});
+
+// Press-and-hold fine-tune buttons (1° per step).
 for (const btn of document.querySelectorAll("[data-nudge]")) {
   const slider = btn.dataset.axis === "lat" ? latSlider : lonSlider;
   const delta = Number(btn.dataset.nudge);
@@ -139,7 +157,7 @@ for (const btn of document.querySelectorAll("[data-nudge]")) {
 function submit() {
   const guess = { lat: latSlider.value, lon: lonSlider.value };
   const km = haversineKm(guess, capital);
-  const result = { lat: guess.lat, lon: guess.lon, km: Math.round(km), score: scoreFor(km) };
+  const result = { lat: guess.lat, lon: guess.lon, km: Math.round(km), score: scoreFor(km, isBullseye(guess, capital)) };
   if (!puzzle.practice) {
     store.results[puzzle.number] = result;
     saveStore(store);
@@ -153,6 +171,7 @@ function showResult(result, animate) {
   updateGuess();
   latSlider.setDisabled(true);
   lonSlider.setDisabled(true);
+  map.disableDrag();
   document.body.classList.add("done");
   $("#controls").hidden = true;
 
@@ -167,10 +186,10 @@ function showResult(result, animate) {
   $("#distance").textContent = `${result.km.toLocaleString()} km`;
   $("#answer-city").textContent = `${capital.city}, ${capital.country}`;
   $("#guess-coords").textContent = `${fmtLat(result.lat)}, ${fmtLon(result.lon)}`;
-  $("#actual-coords").textContent = `${fmtLat(capital.lat, 2)}, ${fmtLon(capital.lon, 2)}`;
-  const dLat = result.lat - capital.lat;
-  const dLon = lonDiff(result.lon, capital.lon);
-  $("#error-coords").textContent = `${Math.abs(dLat).toFixed(1)}° lat · ${Math.abs(dLon).toFixed(1)}° lon`;
+  $("#actual-coords").textContent = `${fmtLat(capital.lat)}, ${fmtLon(capital.lon)}`;
+  const dLat = Math.round(result.lat) - Math.round(capital.lat);
+  const dLon = lonDiff(Math.round(result.lon), Math.round(capital.lon));
+  $("#error-coords").textContent = `${Math.abs(dLat)}° lat · ${Math.abs(Math.round(dLon))}° lon`;
 
   if (puzzle.practice) {
     $("#stats").hidden = true;

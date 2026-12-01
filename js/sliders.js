@@ -1,9 +1,8 @@
 // Draggable degree bar (horizontal or vertical) with pointer, touch and keyboard
 // support. Vertical bars put `max` at the top, matching north-up maps.
 
-const round1 = (v) => Math.round(v * 10) / 10;
-
-export function createSlider(el, { min, max, value = 0, orientation = "horizontal", label, format, ticks = [], tickLabel, onChange }) {
+export function createSlider(el, { min, max, step = 1, value = 0, orientation = "horizontal", label, format, ticks = [], tickLabel, onChange }) {
+  const snap = (v) => Math.round(v / step) * step;
   const vertical = orientation === "vertical";
   let current = value;
   let disabled = false;
@@ -43,7 +42,8 @@ export function createSlider(el, { min, max, value = 0, orientation = "horizonta
   el.append(thumb);
 
   function set(v, notify = true) {
-    const next = Math.min(max, Math.max(min, round1(v)));
+    const next = Math.min(max, Math.max(min, snap(v))) || 0; // `|| 0` avoids -0
+    if (next === current && el.hasAttribute("aria-valuenow")) return;
     current = next;
     el.style.setProperty("--pos", (next - min) / (max - min));
     el.setAttribute("aria-valuenow", String(next));
@@ -77,10 +77,10 @@ export function createSlider(el, { min, max, value = 0, orientation = "horizonta
 
   el.addEventListener("keydown", (e) => {
     if (disabled) return;
-    const step = e.shiftKey ? 1 : 0.1;
+    const s = e.shiftKey ? step * 10 : step;
     const moves = {
-      ArrowUp: step, ArrowRight: step, ArrowDown: -step, ArrowLeft: -step,
-      PageUp: 10, PageDown: -10,
+      ArrowUp: s, ArrowRight: s, ArrowDown: -s, ArrowLeft: -s,
+      PageUp: step * 10, PageDown: -step * 10,
     };
     if (e.key in moves) set(current + moves[e.key]);
     else if (e.key === "Home") set(min);
