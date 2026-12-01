@@ -1,15 +1,26 @@
+@font-face {
+  font-family: "DSEG7";
+  src: url("https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+/* Same clock-display family; 14 segments so city names stay readable. */
+@font-face {
+  font-family: "DSEG14";
+  src: url("https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG14-Classic/DSEG14Classic-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+
 :root {
   --bg: #ffffff;
-  --ink: #241338;
-  --muted: #9a93a6;
-  --line: #e8e5ee;
-  --rail: #ecebf0;
-  --accent: #4b3372;
-  --accent-soft: rgba(75, 51, 114, 0.14);
+  --ink: #12301f;
+  --muted: #8fa196;
+  --rail: #e7ede9;
+  --accent: #2f7d4f;
+  --accent-soft: rgba(47, 125, 79, 0.16);
   --actual: #be5a38;
-  --land: #ddd7cd;
-  --grid: rgba(75, 51, 114, 0.09);
-  --outline: #d3cfdb;
+  --land: #ddd8cc;
+  --grid: rgba(47, 125, 79, 0.1);
+  --outline: #cdd8d1;
   color-scheme: light;
 }
 
@@ -20,43 +31,46 @@ html, body { background: var(--bg); }
 body {
   margin: 0;
   color: var(--ink);
-  font: 16px/1.3 "Marcellus", "Optima", Georgia, serif;
+  font: 16px/1.3 "DSEG7", ui-monospace, monospace;
   -webkit-tap-highlight-color: transparent;
 }
 
 .app {
-  max-width: 560px;
+  max-width: 820px;
   margin: 0 auto;
-  padding: 20px 16px 32px;
+  padding: 24px 16px 32px;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
 .city {
-  margin: 0;
+  margin: 0 0 18px;
+  font-family: "DSEG14", "DSEG7", ui-monospace, monospace;
   font-weight: 400;
-  font-size: clamp(2rem, 8vw, 2.8rem);
-  letter-spacing: 0.04em;
+  font-size: clamp(1.5rem, 6.5vw, 2.4rem);
+  letter-spacing: 0.06em;
   text-align: center;
-  line-height: 1.1;
+  line-height: 1.2;
+  text-transform: uppercase;
 }
 
-.eye {
-  display: block;
-  width: min(250px, 62vw);
-  height: auto;
-  margin: 6px 0 4px;
+/* ---------- stage: globe (left) and eye (right) ---------- */
+
+.stage {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.62fr);
+  align-items: center;
+  gap: clamp(8px, 3vw, 32px);
 }
 
-/* ---------- board: latitude bar | globe, longitude bar below ---------- */
+.eye { display: block; width: 100%; height: auto; }
 
 .board {
-  width: 100%;
-  max-width: 470px;
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  grid-template-rows: auto 30px;
+  grid-template-columns: 26px minmax(0, 1fr);
+  grid-template-rows: auto 26px;
   column-gap: 6px;
 }
 .lat-slider { grid-column: 1; grid-row: 1; }
@@ -68,14 +82,15 @@ body {
   touch-action: none;
   user-select: none;
 }
-.globe svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.globe .outline { fill: none; stroke: var(--outline); stroke-width: 1.2; }
+.globe svg { display: block; width: 100%; height: 100%; overflow: visible; cursor: grab; }
+.globe.spinning svg { cursor: grabbing; }
+.globe .outline { fill: none; stroke: var(--outline); stroke-width: 1.2; pointer-events: none; }
 .globe .graticule { fill: none; stroke: var(--grid); stroke-width: 1; }
 .globe .land { fill: var(--land); }
 .globe .borders { fill: none; stroke: #fff; stroke-width: 0.6; stroke-linejoin: round; }
-.globe .guide { fill: none; stroke: var(--accent); stroke-width: 1.6; opacity: 0.75; }
-.globe .route { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 5 5; opacity: 0.6; }
-.globe .dot { stroke: #fff; stroke-width: 2.5; }
+.globe .guide { fill: none; stroke: var(--accent); stroke-width: 1.6; opacity: 0.8; pointer-events: none; }
+.globe .route { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 5 5; opacity: 0.6; pointer-events: none; }
+.globe .dot { stroke: #fff; stroke-width: 2.5; pointer-events: none; }
 .globe .dot-guess { fill: var(--accent); }
 .globe .dot-actual { fill: var(--actual); }
 
@@ -84,7 +99,7 @@ body {
 .globe .hit-point { fill: transparent; stroke: none; pointer-events: all; cursor: grab; }
 .globe .hit-lat { cursor: ns-resize; }
 .globe .hit-lon { cursor: ew-resize; }
-.globe.dragging, .globe.dragging .hit { cursor: grabbing; }
+.globe.dragging svg, .globe.dragging .hit { cursor: grabbing; }
 .globe.dragging .guide { opacity: 1; stroke-width: 2.2; }
 .globe.locked .hit { pointer-events: none; }
 .globe.locked .guide { opacity: 0.25; }
@@ -114,7 +129,7 @@ body {
   border-radius: 50%;
   background: var(--accent);
   border: 3px solid #fff;
-  box-shadow: 0 1px 4px rgba(36, 19, 56, 0.35);
+  box-shadow: 0 1px 4px rgba(18, 48, 31, 0.35);
   transform: translate(-50%, -50%);
   transition: transform 0.12s ease;
 }
@@ -129,43 +144,36 @@ body {
 
 .controls {
   width: 100%;
-  max-width: 470px;
-  margin-top: 14px;
+  max-width: 520px;
+  margin-top: 22px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: start;
-  gap: 8px;
+  gap: 12px;
 }
-.axis { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.axis-row { display: flex; align-items: center; gap: 4px; }
+.axis { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 
 .deg {
-  min-width: 3.6em;
-  text-align: center;
-  font-size: 1.3rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.deg.actual { color: var(--actual); font-size: 1.1rem; }
-
-.nudge {
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: #fff;
-  color: var(--ink);
-  font: inherit;
-  font-size: 1.1rem;
+  display: inline-flex;
+  align-items: flex-start;
+  font-size: 1.35rem;
   line-height: 1;
-  cursor: pointer;
-  touch-action: manipulation;
+  white-space: nowrap;
+  padding-top: 14px;
 }
-.nudge:hover { border-color: var(--accent); }
-.done .nudge { visibility: hidden; }
+.deg.actual { color: var(--actual); font-size: 1.05rem; padding-top: 0; }
+/* N/S/E/W need the 14-segment face (7 segments can't draw W or a clear S). */
+.deg .hemi { font-family: "DSEG14", "DSEG7", monospace; }
+/* Degree sign drawn as a small ring (the segment font has none). */
+.deg .ring {
+  width: 0.36em;
+  height: 0.36em;
+  margin: 0 0.18em 0 0.1em;
+  border: 0.09em solid currentColor;
+  border-radius: 50%;
+}
 
-.center { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.center { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 
 .round-btn {
   width: 52px;
@@ -177,7 +185,7 @@ body {
   background: var(--accent);
   color: #fff;
   cursor: pointer;
-  box-shadow: 0 2px 10px rgba(75, 51, 114, 0.3);
+  box-shadow: 0 2px 10px rgba(47, 125, 79, 0.3);
   transition: transform 0.12s ease;
 }
 .round-btn:hover { transform: scale(1.06); }
@@ -187,18 +195,18 @@ body {
 .round-btn .icon-done { display: none; }
 .round-btn.copied .icon-done { display: block; }
 .round-btn.copied .icon-share { display: none; }
-
-.nudge:focus-visible, .round-btn:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+.round-btn:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
 
 .score {
   font-size: 1.7rem;
   line-height: 52px;
-  font-variant-numeric: tabular-nums;
   animation: rise 0.4s ease-out;
 }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 
-@media (max-width: 380px) {
-  .deg { font-size: 1.1rem; min-width: 3.3em; }
-  .nudge { width: 26px; height: 26px; }
+@media (max-width: 420px) {
+  .deg { font-size: 1.05rem; }
+  .deg.actual { font-size: 0.9rem; }
+  .score { font-size: 1.35rem; }
+  .board { grid-template-columns: 22px minmax(0, 1fr); grid-template-rows: auto 22px; column-gap: 4px; }
 }

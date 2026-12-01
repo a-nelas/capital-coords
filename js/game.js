@@ -20,6 +20,18 @@ const fmtDeg = (v, pos, neg) => {
 };
 const fmtLat = (v) => fmtDeg(v, "N", "S");
 const fmtLon = (v) => fmtDeg(v, "E", "W");
+
+// Shows a degree value in the segment font, with the degree sign drawn as a ring.
+function showDeg(el, v, pos, neg) {
+  const r = Math.round(v);
+  const ring = document.createElement("span");
+  ring.className = "ring";
+  const hemi = document.createElement("span");
+  hemi.className = "hemi";
+  hemi.textContent = r === 0 ? "" : r > 0 ? pos : neg;
+  el.replaceChildren(String(Math.abs(r)), ring, hemi);
+  el.setAttribute("aria-label", fmtDeg(v, pos, neg));
+}
 const range = (from, to, step) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
 
 function haversineKm(a, b) {
@@ -64,12 +76,19 @@ const { capital } = puzzle;
 const store = loadStore();
 
 document.title = `${GAME_NAME} #${puzzle.number}`;
-$("#city").textContent = capital.city;
+// The segment font only has plain letters: drop accents and apostrophes, and
+// use "!" (the font's full-width blank) for spaces.
+$("#city").textContent = capital.city
+  .normalize("NFD")
+  .replace(/[̀-ͯ]/g, "")
+  .toUpperCase()
+  .replace(/[^A-Z0-9 .,-]/g, "")
+  .replace(/ /g, "!");
 $("#city").setAttribute("aria-label", `${capital.city}, ${capital.country}`);
 
 const globe = new Globe($("#globe"));
 const eye = createEye($("#eye"));
-const lookAtFocus = () => eye.lookAt(globe.focusClientPoint(), globe.centerClientPoint());
+const lookAtFocus = () => eye.lookAt(globe.focusClientPoint(), globe.centerClientPoint(), globe.clientRadius());
 globe.onRender = lookAtFocus;
 addEventListener("resize", lookAtFocus);
 globe.loadLand().catch((err) => console.warn(err));
@@ -78,8 +97,8 @@ function updateGuess() {
   const lat = latSlider.value;
   const lon = lonSlider.value;
   globe.setGuess(lat, lon);
-  $("#lat-value").textContent = fmtLat(lat);
-  $("#lon-value").textContent = fmtLon(lon);
+  showDeg($("#lat-value"), lat, "N", "S");
+  showDeg($("#lon-value"), lon, "E", "W");
 }
 
 const latSlider = createSlider($("#lat-slider"), {
@@ -98,32 +117,6 @@ globe.enableDrag(({ lat, lon }) => {
   if (lat !== undefined) latSlider.set(lat);
   if (lon !== undefined) lonSlider.set(lon);
 });
-
-// Press-and-hold fine-tune buttons (1° per step).
-for (const btn of document.querySelectorAll("[data-nudge]")) {
-  const slider = btn.dataset.axis === "lat" ? latSlider : lonSlider;
-  const delta = Number(btn.dataset.nudge);
-  let timer;
-  const stop = () => clearTimeout(timer);
-  const repeat = (wait) => {
-    slider.nudge(delta);
-    timer = setTimeout(() => repeat(Math.max(30, wait * 0.8)), wait);
-  };
-  btn.addEventListener("pointerdown", (e) => {
-    if (e.button > 0) return;
-    e.preventDefault();
-    stop();
-    slider.nudge(delta);
-    timer = setTimeout(() => repeat(120), 400);
-  });
-  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) btn.addEventListener(ev, stop);
-  btn.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      slider.nudge(delta);
-    }
-  });
-}
 
 // ---------- guess & result ----------
 
@@ -152,12 +145,12 @@ function showResult(result, animate) {
 
   $("#submit").hidden = true;
   $("#score").hidden = false;
-  $("#score").textContent = result.score.toLocaleString();
+  $("#score").textContent = String(result.score);
   $("#score").setAttribute("aria-label", `Score ${result.score} of ${MAX_SCORE}, ${result.km} km away`);
   $("#lat-actual").hidden = false;
   $("#lon-actual").hidden = false;
-  $("#lat-actual").textContent = fmtLat(capital.lat);
-  $("#lon-actual").textContent = fmtLon(capital.lon);
+  showDeg($("#lat-actual"), capital.lat, "N", "S");
+  showDeg($("#lon-actual"), capital.lon, "E", "W");
 
   const share = $("#share");
   share.hidden = false;

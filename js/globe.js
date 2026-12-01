@@ -40,7 +40,7 @@ export class Globe {
     const defs = svgEl("defs", {}, svg);
     const grad = svgEl("radialGradient", { id: "sphere-shade", cx: "38%", cy: "32%", r: "75%" }, defs);
     svgEl("stop", { offset: "0", "stop-color": "#ffffff" }, grad);
-    svgEl("stop", { offset: "1", "stop-color": "#e9ebf0" }, grad);
+    svgEl("stop", { offset: "1", "stop-color": "#e6ede8" }, grad);
 
     this.els = {
       sphere: svgEl("path", { class: "sphere", fill: "url(#sphere-shade)" }, svg),
@@ -59,7 +59,50 @@ export class Globe {
     };
     this.els.actual.style.display = "none";
     container.append(svg);
+    this.enableSpin();
     this.render();
+  }
+
+  // Dragging the globe's surface (anywhere but the point and guides) spins it.
+  // The guess stays where it is, so it may turn out of sight; moving it again
+  // brings the globe back around.
+  enableSpin() {
+    const svg = this.svg;
+    let start = null;
+    svg.addEventListener("pointerdown", (e) => {
+      if (e.button > 0 || this.dragging || e.target.classList.contains("hit")) return;
+      const [x, y] = this.toSvg(e);
+      if (Math.hypot(x - C, y - C) > R) return;
+      e.preventDefault();
+      svg.setPointerCapture(e.pointerId);
+      cancelAnimationFrame(this.anim);
+      start = { x, y, view: { ...this.view } };
+      this.container.classList.add("spinning");
+    });
+    svg.addEventListener("pointermove", (e) => {
+      if (!start || !svg.hasPointerCapture(e.pointerId)) return;
+      const [x, y] = this.toSvg(e);
+      const k = 180 / (Math.PI * R); // degrees per SVG unit: one radius ≈ 57°
+      const lon = start.view.lon - (x - start.x) * k;
+      this.view = {
+        lat: Math.max(-89, Math.min(89, start.view.lat + (y - start.y) * k)),
+        lon: ((((lon + 180) % 360) + 360) % 360) - 180,
+      };
+      this.render();
+    });
+    const end = (e) => {
+      if (!start) return;
+      if (svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
+      start = null;
+      this.container.classList.remove("spinning");
+    };
+    svg.addEventListener("pointerup", end);
+    svg.addEventListener("pointercancel", end);
+  }
+
+  toSvg(e) {
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(this.svg.getScreenCTM().inverse());
+    return [p.x, p.y];
   }
 
   async loadLand() {
@@ -172,9 +215,9 @@ export class Globe {
 
   // Pointer position → { lat, lon } on the visible hemisphere (clamped to the rim).
   pointerToLatLon(e) {
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(this.svg.getScreenCTM().inverse());
-    let dx = p.x - C;
-    let dy = p.y - C;
+    const [px, py] = this.toSvg(e);
+    let dx = px - C;
+    let dy = py - C;
     const d = Math.hypot(dx, dy);
     const max = R * 0.995;
     if (d > max) {
@@ -256,5 +299,10 @@ export class Globe {
 
   centerClientPoint() {
     return this.toClient([C, C]);
+  }
+
+  clientRadius() {
+    const ctm = this.svg.getScreenCTM();
+    return ctm ? R * Math.hypot(ctm.a, ctm.b) : 0;
   }
 }

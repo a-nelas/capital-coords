@@ -7,9 +7,8 @@
   <meta name="description" content="A daily geography game: drag the latitude and longitude bars to pinpoint today's capital city on the globe.">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌍</text></svg>">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Marcellus&display=swap" rel="stylesheet">
+  <link rel="preload" href="https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG14-Classic/DSEG14Classic-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script defer src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
@@ -19,7 +18,14 @@
   <main class="app">
     <h1 id="city" class="city">&nbsp;</h1>
 
-    <svg id="eye" class="eye" xmlns="http://www.w3.org/2000/svg" viewBox="92 86 565 335" aria-hidden="true">
+    <section class="stage">
+    <div class="board" aria-label="Coordinate picker">
+      <div id="lat-slider" class="lat-slider"></div>
+      <div id="globe" class="globe"></div>
+      <div id="lon-slider" class="lon-slider"></div>
+    </div>
+
+    <svg id="eye" class="eye" xmlns="http://www.w3.org/2000/svg" viewBox="128 86 529 335" aria-hidden="true">
       <defs>
         <clipPath id="eye-mask">
           <path d="M269 361.907S234 250 303 199s244-23 269 17c0 0-10.603 8.147-32 11-30 4-116.373 52.08-156.7 83.08-40.326 31-59.3 40.734-114.3 51.827z"/>
@@ -31,7 +37,7 @@
           <stop offset="0" stop-color="#FFF"/><stop offset=".27" stop-color="#FCFCFC"/><stop offset=".485" stop-color="#F2F2F2"/><stop offset=".681" stop-color="#E1E1E1"/><stop offset=".865" stop-color="#CACACA"/><stop offset="1" stop-color="#B3B3B3"/>
         </radialGradient>
         <radialGradient id="iris-gradient" cx="669.775" cy="211.311" r="71.364" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stop-color="#301550"/><stop offset=".113" stop-color="#371D59"/><stop offset=".299" stop-color="#4B3372"/><stop offset=".534" stop-color="#6B579A"/><stop offset=".642" stop-color="#7C6AAF"/><stop offset=".724" stop-color="#7967AC"/><stop offset=".795" stop-color="#715DA1"/><stop offset=".863" stop-color="#624D8F"/><stop offset=".928" stop-color="#4E3776"/><stop offset=".991" stop-color="#341A55"/><stop offset="1" stop-color="#301550"/>
+          <stop offset="0" stop-color="#0F3B24"/><stop offset=".113" stop-color="#134429"/><stop offset=".299" stop-color="#1F5A37"/><stop offset=".534" stop-color="#3A7F52"/><stop offset=".642" stop-color="#4B9463"/><stop offset=".724" stop-color="#48905F"/><stop offset=".795" stop-color="#418858"/><stop offset=".863" stop-color="#34774A"/><stop offset=".928" stop-color="#24603A"/><stop offset=".991" stop-color="#11402A"/><stop offset="1" stop-color="#0F3B24"/>
         </radialGradient>
         <radialGradient id="hilite-gradient" cx="346.333" cy="233.55" r="17" gradientUnits="userSpaceOnUse">
           <stop offset=".57" stop-color="#FFF"/><stop offset="1" stop-color="#FFF" stop-opacity="0"/>
@@ -55,10 +61,10 @@
           </g>
           <g id="iris-pupil">
             <circle cx="669.775" cy="215.311" r="69.89" fill="url(#iris-gradient)" stroke="#000" stroke-miterlimit="10"/>
-            <circle id="pupil" cx="669.775" cy="215.313" r="25" fill="#130921"/>
+            <circle id="pupil" cx="669.775" cy="215.313" r="25" fill="#06190E"/>
           </g>
         </g>
-        <path d="M416.062 171.386s-192.395 17.255-75.74 169.947c0 0-72.853 25.167-80.198 20.95-4.08-2.343-62.725-211.95 155.938-190.897z" opacity=".3" fill="#130921"/>
+        <path d="M416.062 171.386s-192.395 17.255-75.74 169.947c0 0-72.853 25.167-80.198 20.95-4.08-2.343-62.725-211.95 155.938-190.897z" opacity=".3" fill="#06190E"/>
         <circle cx="346.333" cy="233.55" r="17" fill="url(#hilite-gradient)"/>
       </g>
 
@@ -73,7 +79,7 @@
         <path d="M332.333 168.333c5.96-3.49 14.1-5.857 20.67-8.665 7.88-3.37 16.904-5.11 25.33-6.67M579.667 151.667c5.06-1.42 10.31-1.333 16-1.333M595 153.5h19M613 157c6.89 0 19.326 1.12 24-4M637 157.667c4.24-2.166 9.63-.782 13.333-3.333" fill="none" stroke="#000"/>
       </g>
 
-      <g stroke="#000" stroke-miterlimit="10">
+      <g class="lashes" stroke="#000" stroke-miterlimit="10">
         <path d="M251.667 337S236.333 325 215 359c0 0-9.333 19.333-32 14 0 0 16.284 10.92 36-11.093 0 0 13.284-21.446 29.85-19.407 7.505.924 2.817-5.5 2.817-5.5z"/>
         <path d="M251.162 302.714s-11.495-12.714-45.707 27.62c0 0-14.553 23.25-51.455 13.166 0 0 29 23 55.5-5.5 0 0 20-26.5 37.86-27.875 10.174-.783 3.802-7.41 3.802-7.41z"/>
         <path d="M248.85 262s-6.516 0-11.275 8c-2.304 3.873-31.075 61.5-98.075 47 0 0 56.65 20 98.075-35.5 0 0 9.652-10.5 15.54-8.5-.002 0 7.083-9.5-4.266-11z"/>
@@ -90,7 +96,7 @@
         <path d="M574.97 208.747S595 223.504 619 202.92c0 0-20.667 24.08-47 14.747 0 0-5.01-2.493 2.97-8.92z"/>
       </g>
 
-      <g stroke="#000" stroke-miterlimit="10">
+      <g class="lashes" stroke="#000" stroke-miterlimit="10">
         <path d="M273 366.5s-67.333-21.333-98 22.25c0 0 25.58-31.084 85.123-18.417 0 0 14.614 9.334 23.746-1.333L273 366.5z"/>
         <path d="M278.334 366.5s-36.057-32.74-66.667-23.5c0 0-7.532 1.66-20.766 7.497S157 346 154 343.5s9.47 16.688 36.9 10.428 35.758-9.93 76.568 19.072c9.178 6.522 8.2-2.333 10.866-6.5z"/>
         <path d="M278.334 366.5s-34.875-48.167-124.77-49.5c0 0 71.04 2 113.904 53.333 0 0 7.532 9.667 10.866-3.833z"/>
@@ -107,20 +113,11 @@
         <path d="M549.5 224.57s5.176 1.062 11.088-4.754 51.58-52.514 73.746-50.415c0 0-20.938-4.4-63.886 48.6 0 0-19.835 22.887-20.948 6.57z"/>
       </g>
     </svg>
-
-    <section class="board" aria-label="Coordinate picker">
-      <div id="lat-slider" class="lat-slider"></div>
-      <div id="globe" class="globe"></div>
-      <div id="lon-slider" class="lon-slider"></div>
     </section>
 
     <section class="controls">
       <div class="axis">
-        <div class="axis-row">
-          <button type="button" class="nudge" data-axis="lat" data-nudge="-1" aria-label="Move latitude 1° south">−</button>
-          <output id="lat-value" class="deg" aria-label="Latitude"></output>
-          <button type="button" class="nudge" data-axis="lat" data-nudge="1" aria-label="Move latitude 1° north">+</button>
-        </div>
+        <output id="lat-value" class="deg" aria-label="Latitude"></output>
         <output id="lat-actual" class="deg actual" hidden></output>
       </div>
 
@@ -136,11 +133,7 @@
       </div>
 
       <div class="axis">
-        <div class="axis-row">
-          <button type="button" class="nudge" data-axis="lon" data-nudge="-1" aria-label="Move longitude 1° west">−</button>
-          <output id="lon-value" class="deg" aria-label="Longitude"></output>
-          <button type="button" class="nudge" data-axis="lon" data-nudge="1" aria-label="Move longitude 1° east">+</button>
-        </div>
+        <output id="lon-value" class="deg" aria-label="Longitude"></output>
         <output id="lon-actual" class="deg actual" hidden></output>
       </div>
     </section>

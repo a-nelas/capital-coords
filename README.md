@@ -5,8 +5,8 @@ A daily geography game. Each day everyone gets the same capital city. Drag the *
 ## How to play
 
 - The vertical bar sets latitude, from 90° S to 90° N. The horizontal bar sets longitude, from 180° W to 180° E.
-- You can also drag on the globe itself: the latitude circle moves north–south, the meridian moves east–west, and the point moves freely in any direction. The globe turns to keep the point in front.
-- Guesses are whole degrees. For fine adjustments, use the − / + buttons (hold to repeat). Or focus a bar and use the arrow keys: 1° per step, or 10° with Shift.
+- You can also drag on the globe itself: the latitude circle moves north–south, the meridian moves east–west, and the point moves freely in any direction. The globe turns to keep the point in front. Dragging anywhere else on the globe spins it to look around.
+- Guesses are whole degrees. For fine adjustments, focus a bar and use the arrow keys: 1° per step, or 10° with Shift.
 - You get one guess per day. Matching the city's coordinates rounded to whole degrees is a 5,000-point bullseye. Any other guess is scored by great-circle distance: `5000 · e^(−km / 1500)`.
 - After guessing, the real city appears on the globe with its coordinates, next to your score. The share button copies a result summary. A new capital arrives at midnight (your local time).
 
@@ -40,6 +40,6 @@ It's a static site with no build step:
 | `js/eye.js` | Moves the eye's iris to look at the point on the globe |
 | `js/game.js` | Scoring, saved results (in `localStorage`) and sharing |
 
-The globe uses [d3](https://d3js.org) and [world-atlas](https://github.com/topojson/world-atlas) country shapes from the jsDelivr CDN.
+Text uses the [DSEG](https://github.com/keshikan/DSEG) clock-display fonts: seven segments for numbers and 14 segments for city names, which seven segments can't spell. The globe uses [d3](https://d3js.org) and [world-atlas](https://github.com/topojson/world-atlas) country shapes from the jsDelivr CDN.
 
 > Editing the capitals list (adding, removing or reordering entries) changes the future daily order. Fixing a coordinate in place is safe.
