@@ -1,0 +1,260 @@
+// Orthographic globe with a draggable guess point, latitude circle and meridian.
+// The view follows the point on a "leash": the point can move freely within
+// LEASH of the view centre, and beyond that the globe turns to keep it in front.
+
+const SIZE = 500;
+const R = 238;
+const C = SIZE / 2;
+const LEASH = (50 * Math.PI) / 180;
+const SVG_NS = "http://www.w3.org/2000/svg";
+const LAND_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json";
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function svgEl(name, attrs = {}, parent) {
+  const el = document.createElementNS(SVG_NS, name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  parent?.append(el);
+  return el;
+}
+
+const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+export class Globe {
+  constructor(container) {
+    this.container = container;
+    this.view = { lat: 20, lon: 0 };
+    this.guess = { lat: 0, lon: 0 };
+    this.actual = null;
+    this.land = null;
+    this.borders = null;
+    this.dragging = false;
+    this.dragDisabled = false;
+    this.anim = 0;
+    this.onRender = null;
+
+    this.projection = d3.geoOrthographic().scale(R).translate([C, C]).clipAngle(90).precision(0.3);
+    this.path = d3.geoPath(this.projection);
+    this.graticule = d3.geoGraticule().step([30, 30])();
+
+    const svg = (this.svg = svgEl("svg", { viewBox: `0 0 ${SIZE} ${SIZE}`, "aria-hidden": "true" }));
+    const defs = svgEl("defs", {}, svg);
+    const grad = svgEl("radialGradient", { id: "sphere-shade", cx: "38%", cy: "32%", r: "75%" }, defs);
+    svgEl("stop", { offset: "0", "stop-color": "#ffffff" }, grad);
+    svgEl("stop", { offset: "1", "stop-color": "#e9ebf0" }, grad);
+
+    this.els = {
+      sphere: svgEl("path", { class: "sphere", fill: "url(#sphere-shade)" }, svg),
+      grid: svgEl("path", { class: "graticule" }, svg),
+      land: svgEl("path", { class: "land" }, svg),
+      borders: svgEl("path", { class: "borders" }, svg),
+      route: svgEl("path", { class: "route" }, svg),
+      parallel: svgEl("path", { class: "guide" }, svg),
+      meridian: svgEl("path", { class: "guide" }, svg),
+      outline: svgEl("path", { class: "outline" }, svg),
+      parallelHit: svgEl("path", { class: "hit hit-lat" }, svg),
+      meridianHit: svgEl("path", { class: "hit hit-lon" }, svg),
+      actual: svgEl("circle", { class: "dot dot-actual", r: 7 }, svg),
+      point: svgEl("circle", { class: "dot dot-guess", r: 7.5 }, svg),
+      pointHit: svgEl("circle", { class: "hit hit-point", r: 22 }, svg),
+    };
+    this.els.actual.style.display = "none";
+    container.append(svg);
+    this.render();
+  }
+
+  async loadLand() {
+    const res = await fetch(LAND_URL);
+    if (!res.ok) throw new Error(`Map data request failed (${res.status})`);
+    const topo = await res.json();
+    this.land = topojson.feature(topo, topo.objects.land ?? topo.objects.countries);
+    this.borders = topojson.mesh(topo, topo.objects.countries, (a, b) => a !== b);
+    this.render();
+  }
+
+  // ---------- geometry ----------
+
+  static parallel(lat) {
+    const coords = [];
+    for (let lon = -180; lon <= 180; lon += 2) coords.push([lon, lat]);
+    return { type: "LineString", coordinates: coords };
+  }
+
+  static meridian(lon) {
+    return { type: "LineString", coordinates: [-90, -45, 0, 45, 90].map((lat) => [lon, lat]) };
+  }
+
+  isVisible({ lat, lon }) {
+    return d3.geoDistance([this.view.lon, this.view.lat], [lon, lat]) < Math.PI / 2 - 1e-6;
+  }
+
+  render() {
+    const { els, path } = this;
+    this.projection.rotate([-this.view.lon, -this.view.lat]);
+    const sphere = path({ type: "Sphere" });
+    els.sphere.setAttribute("d", sphere);
+    els.outline.setAttribute("d", sphere);
+    els.grid.setAttribute("d", path(this.graticule) || "");
+    if (this.land) {
+      els.land.setAttribute("d", path(this.land) || "");
+      els.borders.setAttribute("d", path(this.borders) || "");
+    }
+
+    const { lat, lon } = this.guess;
+    const par = path(Globe.parallel(lat)) || "";
+    const mer = path(Globe.meridian(lon)) || "";
+    els.parallel.setAttribute("d", par);
+    els.parallelHit.setAttribute("d", par);
+    els.meridian.setAttribute("d", mer);
+    els.meridianHit.setAttribute("d", mer);
+
+    const [x, y] = this.projection([lon, lat]);
+    const visible = this.isVisible(this.guess);
+    for (const el of [els.point, els.pointHit]) {
+      el.setAttribute("cx", x);
+      el.setAttribute("cy", y);
+      el.style.display = visible ? "" : "none";
+    }
+
+    if (this.actual) {
+      const [ax, ay] = this.projection([this.actual.lon, this.actual.lat]);
+      els.actual.setAttribute("cx", ax);
+      els.actual.setAttribute("cy", ay);
+      els.actual.style.display = this.isVisible(this.actual) ? "" : "none";
+      els.route.setAttribute("d", path({ type: "LineString", coordinates: [[lon, lat], [this.actual.lon, this.actual.lat]] }) || "");
+    }
+    this.onRender?.();
+  }
+
+  // ---------- view ----------
+
+  // The view centre that keeps `p` within LEASH of the current centre.
+  leashedView(p) {
+    const v = [this.view.lon, this.view.lat];
+    const q = [p.lon, p.lat];
+    const d = d3.geoDistance(v, q);
+    if (d <= LEASH) return null;
+    const [lon, lat] = d3.geoInterpolate(q, v)(LEASH / d);
+    return { lat, lon };
+  }
+
+  animateView(target, ms = 550) {
+    cancelAnimationFrame(this.anim);
+    if (reduceMotion) {
+      this.view = target;
+      this.render();
+      return;
+    }
+    const interp = d3.geoInterpolate([this.view.lon, this.view.lat], [target.lon, target.lat]);
+    const start = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - start) / ms);
+      const [lon, lat] = interp(ease(k));
+      this.view = { lat, lon };
+      this.render();
+      if (k < 1) this.anim = requestAnimationFrame(step);
+    };
+    this.anim = requestAnimationFrame(step);
+  }
+
+  setGuess(lat, lon) {
+    this.guess = { lat, lon };
+    if (!this.dragging) {
+      const v = this.leashedView(this.guess);
+      if (v) {
+        cancelAnimationFrame(this.anim);
+        this.view = v;
+      }
+    }
+    this.render();
+  }
+
+  // ---------- dragging ----------
+
+  // Pointer position → { lat, lon } on the visible hemisphere (clamped to the rim).
+  pointerToLatLon(e) {
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(this.svg.getScreenCTM().inverse());
+    let dx = p.x - C;
+    let dy = p.y - C;
+    const d = Math.hypot(dx, dy);
+    const max = R * 0.995;
+    if (d > max) {
+      dx = (dx / d) * max;
+      dy = (dy / d) * max;
+    }
+    const [lon, lat] = this.projection.invert([C + dx, C + dy]);
+    return { lat, lon };
+  }
+
+  // Latitude circle drags north–south, meridian drags east–west, point drags anywhere.
+  enableDrag(onMove) {
+    const handles = [
+      [this.els.parallelHit, { lat: true }],
+      [this.els.meridianHit, { lon: true }],
+      [this.els.pointHit, { lat: true, lon: true }],
+    ];
+    for (const [el, axes] of handles) {
+      const move = (e) => {
+        const { lat, lon } = this.pointerToLatLon(e);
+        onMove({ lat: axes.lat ? lat : undefined, lon: axes.lon ? lon : undefined });
+      };
+      el.addEventListener("pointerdown", (e) => {
+        if (this.dragDisabled || e.button > 0) return;
+        e.preventDefault();
+        el.setPointerCapture(e.pointerId);
+        cancelAnimationFrame(this.anim);
+        this.dragging = true;
+        this.container.classList.add("dragging");
+        move(e);
+      });
+      el.addEventListener("pointermove", (e) => {
+        if (el.hasPointerCapture(e.pointerId)) move(e);
+      });
+      const end = (e) => {
+        if (!el.hasPointerCapture(e.pointerId)) return;
+        el.releasePointerCapture(e.pointerId);
+        this.dragging = false;
+        this.container.classList.remove("dragging");
+        const v = this.leashedView(this.guess);
+        if (v) this.animateView(v);
+      };
+      el.addEventListener("pointerup", end);
+      el.addEventListener("pointercancel", end);
+    }
+  }
+
+  disableDrag() {
+    this.dragDisabled = true;
+    this.container.classList.add("locked");
+  }
+
+  // ---------- reveal ----------
+
+  reveal(actual, animate) {
+    this.actual = actual;
+    this.els.actual.style.display = "";
+    const [lon, lat] = d3.geoInterpolate([this.guess.lon, this.guess.lat], [actual.lon, actual.lat])(0.5);
+    if (animate) this.animateView({ lat, lon }, 900);
+    else {
+      this.view = { lat, lon };
+      this.render();
+    }
+  }
+
+  // ---------- positions for the eye ----------
+
+  toClient([x, y]) {
+    const ctm = this.svg.getScreenCTM();
+    if (!ctm) return null;
+    const p = new DOMPoint(x, y).matrixTransform(ctm);
+    return { x: p.x, y: p.y };
+  }
+
+  focusClientPoint() {
+    const target = this.actual ?? this.guess;
+    return this.toClient(this.projection([target.lon, target.lat]));
+  }
+
+  centerClientPoint() {
+    return this.toClient([C, C]);
+  }
+}
