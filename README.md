@@ -5,7 +5,7 @@ A daily geography game. Each day everyone gets the same capital city. Move a poi
 ## How to play
 
 - Tap a spot on the globe and the point glides there, or drag the point itself. Dragging anywhere else on the globe spins it to look around. The globe turns to keep the point in front.
-- Guesses are whole degrees. The latitude floats just above the point's latitude circle and the longitude beside its meridian. For fine adjustments, focus the globe and use the arrow keys: 1° per step, or 10° with Shift.
+- Guesses are whole degrees. The latitude floats just above the point's latitude circle and the longitude beside its meridian. When the point (or, after guessing, the real city) is round the back of the globe, its coordinates float just outside the nearest edge. For fine adjustments, focus the globe and use the arrow keys: 1° per step, or 10° with Shift.
 - The eye follows your mouse around the page and blinks now and then. Click it (or focus it and press Enter) to blink and lock in your guess.
 - You get one guess per day. Matching the city's coordinates rounded to whole degrees is a 5,000-point bullseye. Any other guess is scored by great-circle distance: `5000 · e^(−km / 1500)`.
 - After guessing, the real city appears on the globe with its coordinates beside it, joined to your guess by a dashed line. A new capital arrives at midnight (your local time).

@@ -197,16 +197,57 @@ export class Globe {
 
   // ---------- labels ----------
 
+  // Centre a label on (x, y) in globe units.
+  static setPos(el, x, y) {
+    el.style.visibility = "";
+    el.style.left = `${(x / SIZE) * 100}%`;
+    el.style.top = `${(y / SIZE) * 100}%`;
+  }
+
+  // A label's size in globe units.
+  labelSize(el) {
+    const scale = SIZE / (this.container.clientWidth || SIZE); // page pixels → globe units
+    return { w: el.offsetWidth * scale, h: el.offsetHeight * scale };
+  }
+
   placeAt(el, coords) {
     if (!coords) {
       el.style.visibility = "hidden";
       return null;
     }
     const [x, y] = this.projection(coords);
-    el.style.visibility = "";
-    el.style.left = `${(x / SIZE) * 100}%`;
-    el.style.top = `${(y / SIZE) * 100}%`;
+    Globe.setPos(el, x, y);
     return x;
+  }
+
+  // Where a label goes when its spot is round the back (or too near the rim
+  // to read): floating just outside the edge, in the direction of the spot.
+  // The raw orthographic projection of a far-side point still points that way.
+  edgeSpot(el, coords) {
+    const [px, py] = this.projection(coords);
+    const len = Math.hypot(px - C, py - C);
+    const ux = len > 1e-6 ? (px - C) / len : 0;
+    const uy = len > 1e-6 ? (py - C) / len : -1;
+    const { w, h } = this.labelSize(el);
+    const r = R + (Math.abs(ux) * w + Math.abs(uy) * h) / 2 + 8;
+    return { x: C + ux * r, y: C + uy * r, ux, uy, w, h, r };
+  }
+
+  // Keep a floating label on the page (narrow screens have little room
+  // beside the globe).
+  keepOnPage(e) {
+    const box = this.container.getBoundingClientRect();
+    const k = box.width / SIZE; // page pixels per globe unit
+    if (!k) return;
+    const pad = 4 / k;
+    const pageW = document.documentElement.clientWidth;
+    const pageH = document.documentElement.clientHeight;
+    const minX = -box.left / k + e.w / 2 + pad;
+    const maxX = (pageW - box.left) / k - e.w / 2 - pad;
+    const minY = -box.top / k + e.h / 2 + pad;
+    const maxY = (pageH - box.top) / k - e.h / 2 - pad;
+    e.x = Math.min(maxX, Math.max(minX, e.x));
+    e.y = Math.min(maxY, Math.max(minY, e.y));
   }
 
   // Float a label just off its line at `coords`: above it, or to the right
@@ -224,9 +265,7 @@ export class Globe {
       nx = -nx;
       ny = -ny;
     }
-    const scale = SIZE / (this.container.clientWidth || SIZE); // page pixels → globe units
-    const w = el.offsetWidth * scale;
-    const h = el.offsetHeight * scale;
+    const { w, h } = this.labelSize(el);
     const off = (Math.abs(nx) * w + Math.abs(ny) * h) / 2 + 4;
     el.style.left = `${((x0 + nx * off) / SIZE) * 100}%`;
     el.style.top = `${((y0 + ny * off) / SIZE) * 100}%`;
@@ -234,7 +273,8 @@ export class Globe {
 
   // Latitude sits on the latitude circle beside the point; longitude sits on
   // the meridian above or below it. Each takes the first spot that is well
-  // inside the visible side of the globe.
+  // inside the visible side of the globe. When there is none (the point is
+  // round the back or near the rim), the label floats outside the nearest edge.
   placeLabels() {
     const L = this.labels;
     if (!L) return;
@@ -243,15 +283,61 @@ export class Globe {
     const stretch = 1 / Math.max(0.35, Math.cos((lat * Math.PI) / 180)); // parallels shrink toward the poles
     const latSpots = [24, -24, 42, -42, 12, -12].map((d) => [lon + d * stretch, lat]);
     const lonSpots = [18, -18, 32, -32, 9, -9].map((d) => [lon, lat + d]).filter(([, la]) => Math.abs(la) <= 88);
-    const latSpot = latSpots.find(inside);
-    const lonSpot = lonSpots.find(inside);
-    this.placeBeside(L.lat, latSpot, latSpot && [latSpot[0] + 1, latSpot[1]]);
-    this.placeBeside(L.lon, lonSpot, lonSpot && [lonSpot[0], lonSpot[1] + (lonSpot[1] > 0 ? -1 : 1)]);
+    // Once the point itself nears the rim or goes round the back, both labels
+    // wait at the edge toward it, together.
+    const pointInside = inside([lon, lat]);
+    const latSpot = pointInside ? latSpots.find(inside) : null;
+    const lonSpot = pointInside ? lonSpots.find(inside) : null;
 
+    const latEdge = latSpot ? null : this.edgeSpot(L.lat, [lon, lat]);
+    const lonEdge = lonSpot ? null : this.edgeSpot(L.lon, [lon, lat]);
+    if (latEdge && lonEdge) this.separate(latEdge, lonEdge);
+    for (const e of [latEdge, lonEdge]) if (e) this.keepOnPage(e);
+    L.lat.classList.toggle("offside", !!latEdge);
+    L.lon.classList.toggle("offside", !!lonEdge);
+    if (latEdge) Globe.setPos(L.lat, latEdge.x, latEdge.y);
+    else this.placeBeside(L.lat, latSpot, [latSpot[0] + 1, latSpot[1]]);
+    if (lonEdge) Globe.setPos(L.lon, lonEdge.x, lonEdge.y);
+    else this.placeBeside(L.lon, lonSpot, [lonSpot[0], lonSpot[1] + (lonSpot[1] > 0 ? -1 : 1)]);
+
+    // The real city's coordinates: beside its dot, or at the nearest edge
+    // while it is round the back.
     if (L.actual) {
-      const show = this.actual && this.isVisible(this.actual);
-      const x = this.placeAt(L.actual, show ? [this.actual.lon, this.actual.lat] : null);
-      L.actual.classList.toggle("flip", x !== null && x > SIZE * 0.62);
+      const a = this.actual && [this.actual.lon, this.actual.lat];
+      const off = !!a && !this.isVisible(this.actual);
+      L.actual.classList.toggle("offside", off);
+      if (off) {
+        L.actual.classList.remove("flip");
+        const e = this.edgeSpot(L.actual, a);
+        this.keepOnPage(e);
+        Globe.setPos(L.actual, e.x, e.y);
+      } else {
+        const x = this.placeAt(L.actual, a);
+        L.actual.classList.toggle("flip", x !== null && x > SIZE * 0.62);
+      }
+    }
+  }
+
+  // Two labels floating at the edge: if they would overlap, set them side by
+  // side along the rim around their shared direction.
+  separate(a, b) {
+    const overlap = Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 4 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 4;
+    if (!overlap) return;
+    let ux = a.ux + b.ux;
+    let uy = a.uy + b.uy;
+    const len = Math.hypot(ux, uy) || 1;
+    ux /= len;
+    uy /= len;
+    a.r = b.r = Math.min(a.r, b.r);
+    const tx = -uy;
+    const ty = ux;
+    const ext = (e) => (Math.abs(tx) * e.w + Math.abs(ty) * e.h) / 2 + 3;
+    // Keep latitude first reading left to right (or top to bottom).
+    const sign = tx > 0 || (tx === 0 && ty > 0) ? 1 : -1;
+    for (const [e, side] of [[a, -sign], [b, sign]]) {
+      const r = e.r + ext(e) * 0.3; // ease outward a little to follow the curve
+      e.x = C + ux * r + tx * ext(e) * side;
+      e.y = C + uy * r + ty * ext(e) * side;
     }
   }
 

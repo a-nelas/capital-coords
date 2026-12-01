@@ -76,7 +76,8 @@ body {
 .country { display: block; margin-top: 6px; font-size: clamp(0.8rem, 1.5vw, 1.2rem); color: #5f7a69; }
 
 .globe {
-  --size: min(calc(100svh - 32px), calc(100vw - var(--side-w) - 72px));
+  /* Room around the globe for labels floating outside its edge. */
+  --size: min(calc(100svh - 84px), calc(100vw - var(--side-w) - 120px));
   position: relative;
   width: var(--size);
   height: var(--size);
@@ -160,6 +161,9 @@ body {
   transform: translate(16px, -50%);
 }
 .globe .actual-label.flip { align-items: flex-end; }
+/* Floating outside the edge while their spot is round the back of the globe. */
+.globe .deg.offside { opacity: 0.8; }
+.globe .actual-label.offside { transform: translate(-50%, -50%); align-items: center; }
 .deg .row { display: inline-flex; align-items: flex-start; }
 .globe .actual-label.flip { transform: translate(calc(-100% - 16px), -50%); }
 /* N/S/E/W need the 14-segment face (7 segments can't draw W or a clear S). */
