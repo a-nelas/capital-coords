@@ -209,6 +209,29 @@ export class Globe {
     return x;
   }
 
+  // Float a label just off its line at `coords`: above it, or to the right
+  // when the line runs close to vertical. `next` is a nearby point on the
+  // same line, which gives the line's direction on screen.
+  placeBeside(el, coords, next) {
+    this.placeAt(el, coords);
+    if (!coords) return;
+    const [x0, y0] = this.projection(coords);
+    const [x1, y1] = this.projection(next);
+    const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+    let nx = -(y1 - y0) / len;
+    let ny = (x1 - x0) / len;
+    if (Math.abs(ny) > 0.5 ? ny > 0 : nx < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const scale = SIZE / (this.container.clientWidth || SIZE); // page pixels → globe units
+    const w = el.offsetWidth * scale;
+    const h = el.offsetHeight * scale;
+    const off = (Math.abs(nx) * w + Math.abs(ny) * h) / 2 + 4;
+    el.style.left = `${((x0 + nx * off) / SIZE) * 100}%`;
+    el.style.top = `${((y0 + ny * off) / SIZE) * 100}%`;
+  }
+
   // Latitude sits on the latitude circle beside the point; longitude sits on
   // the meridian above or below it. Each takes the first spot that is well
   // inside the visible side of the globe.
@@ -220,8 +243,10 @@ export class Globe {
     const stretch = 1 / Math.max(0.35, Math.cos((lat * Math.PI) / 180)); // parallels shrink toward the poles
     const latSpots = [24, -24, 42, -42, 12, -12].map((d) => [lon + d * stretch, lat]);
     const lonSpots = [18, -18, 32, -32, 9, -9].map((d) => [lon, lat + d]).filter(([, la]) => Math.abs(la) <= 88);
-    this.placeAt(L.lat, latSpots.find(inside));
-    this.placeAt(L.lon, lonSpots.find(inside));
+    const latSpot = latSpots.find(inside);
+    const lonSpot = lonSpots.find(inside);
+    this.placeBeside(L.lat, latSpot, latSpot && [latSpot[0] + 1, latSpot[1]]);
+    this.placeBeside(L.lon, lonSpot, lonSpot && [lonSpot[0], lonSpot[1] + (lonSpot[1] > 0 ? -1 : 1)]);
 
     if (L.actual) {
       const show = this.actual && this.isVisible(this.actual);

@@ -1,7 +1,7 @@
-import { CAPITALS } from "./capitals.js?v=7";
-import { getPuzzle, msUntilNextPuzzle } from "./daily.js?v=7";
-import { Globe } from "./globe.js?v=7";
-import { createEye } from "./eye.js?v=7";
+import { CAPITALS } from "./capitals.js?v=8";
+import { getPuzzle, msUntilNextPuzzle } from "./daily.js?v=8";
+import { Globe } from "./globe.js?v=8";
+import { createEye } from "./eye.js?v=8";
 
 const GAME_NAME = "Capital Coords";
 const STORAGE_KEY = "capital-coords:v1";
@@ -167,38 +167,12 @@ function showResult(result, animate) {
   globe.reveal(capital, animate);
   eye.setPupil(0.55);
 
-  $("#result").hidden = false;
-  $("#score").textContent = String(result.score);
-  $("#score").setAttribute("aria-label", `Score ${result.score} of ${MAX_SCORE}, ${result.km} km away`);
-
   // The real city's coordinates sit beside its dot on the globe.
   const actual = $("#actual-value");
   const gap = document.createElement("span");
   gap.className = "gap";
   actual.replaceChildren(...degNodes(capital.lat, "N", "S"), gap, ...degNodes(capital.lon, "E", "W"));
   actual.setAttribute("aria-label", `${capital.city}: ${fmtDeg(capital.lat, "N", "S")}, ${fmtDeg(capital.lon, "E", "W")}`);
-
-  const share = $("#share");
-  share.onclick = () => copyResult(result, share);
-}
-
-function shareText(result) {
-  const filled = Math.round(result.score / 1000);
-  const bar = "🟩".repeat(filled) + "⬜".repeat(5 - filled);
-  const url = location.origin + location.pathname;
-  return `${GAME_NAME} #${puzzle.number} 🌍\n${bar} ${result.score}/${MAX_SCORE}\n📍 ${result.km.toLocaleString()} km off\n${url}`;
-}
-
-async function copyResult(result, button) {
-  const text = shareText(result);
-  try {
-    await navigator.clipboard.writeText(text);
-    button.classList.add("copied");
-    setTimeout(() => button.classList.remove("copied"), 1600);
-  } catch {
-    if (navigator.share) navigator.share({ text }).catch(() => {});
-    else window.prompt("Copy your result:", text);
-  }
 }
 
 // A new capital at local midnight.

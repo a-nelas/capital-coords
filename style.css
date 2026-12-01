@@ -138,24 +138,22 @@ body {
   line-height: 1;
   white-space: nowrap;
 }
-/* Small chips centred on the latitude circle and meridian; they cover the line beneath. */
+/* Bare numbers floating just off the latitude circle and meridian; a dark
+   halo keeps them readable over land and grid lines. */
 .globe .deg {
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  padding: 5px 7px 4px;
-  border-radius: 7px;
   font-size: clamp(0.8rem, 1.7vw, 1.15rem);
   color: var(--night-guide);
-  background: rgba(5, 11, 20, 0.9);
-  border: 1px solid rgba(111, 224, 154, 0.5);
+  text-shadow: 0 0 3px #050b14, 0 0 6px #050b14, 0 0 10px rgba(5, 11, 20, 0.8);
   pointer-events: none;
 }
+.globe .deg .ring { box-shadow: 0 0 4px #050b14; }
 /* The real city's coordinates, beside its dot (flipped left near the right edge). */
 .globe .actual-label {
   color: var(--night-actual);
-  border-color: rgba(255, 138, 92, 0.55);
   transform: translate(16px, -50%);
 }
 .globe .actual-label.flip { transform: translate(calc(-100% - 16px), -50%); }
@@ -171,37 +169,8 @@ body {
   border-radius: 50%;
 }
 
-.result { display: flex; align-items: center; gap: 12px; }
-
-.round-btn {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-  cursor: pointer;
-  transition: transform 0.12s ease;
-}
-.round-btn:hover { transform: scale(1.06); }
-.round-btn:active { transform: scale(0.96); }
-.round-btn svg { width: 55%; height: 55%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.round-btn .icon-done { display: none; }
-.round-btn.copied .icon-done { display: block; }
-.round-btn.copied .icon-share { display: none; }
-.round-btn:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
-
-.score {
-  font-size: 1.7rem;
-  line-height: 1.5rem;
-  animation: rise 0.4s ease-out;
-}
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 
 @media (max-width: 420px) {
-  .score { font-size: 1.35rem; }
   .city { font-size: 1.1rem; }
   .country { font-size: 0.75rem; }
 }
