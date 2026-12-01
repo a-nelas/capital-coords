@@ -1,4 +1,6 @@
-// Orthographic globe with a draggable guess point, latitude circle and meridian.
+// Orthographic globe with the guess point, its latitude circle and meridian,
+// and degree labels sitting on those lines.
+//
 // The view follows the point on a "leash": the point can move freely within
 // LEASH of the view centre, and beyond that the globe turns to keep it in front.
 
@@ -6,6 +8,8 @@ const SIZE = 500;
 const R = 238;
 const C = SIZE / 2;
 const LEASH = (50 * Math.PI) / 180;
+const LABEL_LIMIT = (72 * Math.PI) / 180; // labels stay this far inside the rim
+const TAP_SLOP = 5; // SVG units a press can wander and still count as a tap
 const SVG_NS = "http://www.w3.org/2000/svg";
 const LAND_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json";
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -27,10 +31,13 @@ export class Globe {
     this.actual = null;
     this.land = null;
     this.borders = null;
+    this.labels = null;
     this.dragging = false;
     this.dragDisabled = false;
     this.anim = 0;
+    this.travel = 0;
     this.onRender = null;
+    this.onTap = null;
 
     this.projection = d3.geoOrthographic().scale(R).translate([C, C]).clipAngle(90).precision(0.3);
     this.path = d3.geoPath(this.projection);
@@ -59,22 +66,28 @@ export class Globe {
       parallel: svgEl("path", { class: "guide" }, svg),
       meridian: svgEl("path", { class: "guide" }, svg),
       outline: svgEl("path", { class: "outline" }, svg),
-      parallelHit: svgEl("path", { class: "hit hit-lat" }, svg),
-      meridianHit: svgEl("path", { class: "hit hit-lon" }, svg),
       actual: svgEl("circle", { class: "dot dot-actual", r: 7 }, svg),
       point: svgEl("circle", { class: "dot dot-guess", r: 7.5 }, svg),
       pointHit: svgEl("circle", { class: "hit hit-point", r: 22 }, svg),
     };
     this.els.actual.style.display = "none";
     container.append(svg);
-    this.enableSpin();
+    this.enableSpinAndTap();
     this.render();
   }
 
-  // Dragging the globe's surface (anywhere but the point and guides) spins it.
-  // The guess stays where it is, so it may turn out of sight; moving it again
-  // brings the globe back around.
-  enableSpin() {
+  // HTML elements placed over the globe: { lat, lon } sit on the guess's
+  // latitude circle and meridian; `actual` sits beside the revealed city.
+  attachLabels(labels) {
+    this.labels = labels;
+    for (const el of Object.values(labels)) this.container.append(el);
+    this.render();
+  }
+
+  // Dragging the globe's surface spins it (the guess stays where it is, so it
+  // may turn out of sight; moving it again brings the globe back around).
+  // A tap without dragging calls `onTap` with the tapped { lat, lon }.
+  enableSpinAndTap() {
     const svg = this.svg;
     let start = null;
     svg.addEventListener("pointerdown", (e) => {
@@ -84,12 +97,15 @@ export class Globe {
       e.preventDefault();
       svg.setPointerCapture(e.pointerId);
       cancelAnimationFrame(this.anim);
-      start = { x, y, view: { ...this.view } };
-      this.container.classList.add("spinning");
+      this.stopTravel();
+      start = { x, y, view: { ...this.view }, moved: false };
     });
     svg.addEventListener("pointermove", (e) => {
       if (!start || !svg.hasPointerCapture(e.pointerId)) return;
       const [x, y] = this.toSvg(e);
+      if (!start.moved && Math.hypot(x - start.x, y - start.y) < TAP_SLOP) return;
+      start.moved = true;
+      this.container.classList.add("spinning");
       const k = 180 / (Math.PI * R); // degrees per SVG unit: one radius ≈ 57°
       const lon = start.view.lon - (x - start.x) * k;
       this.view = {
@@ -101,8 +117,10 @@ export class Globe {
     const end = (e) => {
       if (!start) return;
       if (svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
+      const tapped = !start.moved && e.type === "pointerup";
       start = null;
       this.container.classList.remove("spinning");
+      if (tapped && !this.dragDisabled) this.onTap?.(this.pointerToLatLon(e));
     };
     svg.addEventListener("pointerup", end);
     svg.addEventListener("pointercancel", end);
@@ -134,8 +152,12 @@ export class Globe {
     return { type: "LineString", coordinates: [-90, -45, 0, 45, 90].map((lat) => [lon, lat]) };
   }
 
+  distanceFromView([lon, lat]) {
+    return d3.geoDistance([this.view.lon, this.view.lat], [lon, lat]);
+  }
+
   isVisible({ lat, lon }) {
-    return d3.geoDistance([this.view.lon, this.view.lat], [lon, lat]) < Math.PI / 2 - 1e-6;
+    return this.distanceFromView([lon, lat]) < Math.PI / 2 - 1e-6;
   }
 
   render() {
@@ -151,12 +173,8 @@ export class Globe {
     }
 
     const { lat, lon } = this.guess;
-    const par = path(Globe.parallel(lat)) || "";
-    const mer = path(Globe.meridian(lon)) || "";
-    els.parallel.setAttribute("d", par);
-    els.parallelHit.setAttribute("d", par);
-    els.meridian.setAttribute("d", mer);
-    els.meridianHit.setAttribute("d", mer);
+    els.parallel.setAttribute("d", path(Globe.parallel(lat)) || "");
+    els.meridian.setAttribute("d", path(Globe.meridian(lon)) || "");
 
     const [x, y] = this.projection([lon, lat]);
     const visible = this.isVisible(this.guess);
@@ -173,7 +191,43 @@ export class Globe {
       els.actual.style.display = this.isVisible(this.actual) ? "" : "none";
       els.route.setAttribute("d", path({ type: "LineString", coordinates: [[lon, lat], [this.actual.lon, this.actual.lat]] }) || "");
     }
+    this.placeLabels();
     this.onRender?.();
+  }
+
+  // ---------- labels ----------
+
+  placeAt(el, coords) {
+    if (!coords) {
+      el.style.visibility = "hidden";
+      return null;
+    }
+    const [x, y] = this.projection(coords);
+    el.style.visibility = "";
+    el.style.left = `${(x / SIZE) * 100}%`;
+    el.style.top = `${(y / SIZE) * 100}%`;
+    return x;
+  }
+
+  // Latitude sits on the latitude circle beside the point; longitude sits on
+  // the meridian above or below it. Each takes the first spot that is well
+  // inside the visible side of the globe.
+  placeLabels() {
+    const L = this.labels;
+    if (!L) return;
+    const { lat, lon } = this.guess;
+    const inside = (p) => this.distanceFromView(p) < LABEL_LIMIT;
+    const stretch = 1 / Math.max(0.35, Math.cos((lat * Math.PI) / 180)); // parallels shrink toward the poles
+    const latSpots = [24, -24, 42, -42, 12, -12].map((d) => [lon + d * stretch, lat]);
+    const lonSpots = [18, -18, 32, -32, 9, -9].map((d) => [lon, lat + d]).filter(([, la]) => Math.abs(la) <= 88);
+    this.placeAt(L.lat, latSpots.find(inside));
+    this.placeAt(L.lon, lonSpots.find(inside));
+
+    if (L.actual) {
+      const show = this.actual && this.isVisible(this.actual);
+      const x = this.placeAt(L.actual, show ? [this.actual.lon, this.actual.lat] : null);
+      L.actual.classList.toggle("flip", x !== null && x > SIZE * 0.62);
+    }
   }
 
   // ---------- view ----------
@@ -198,7 +252,7 @@ export class Globe {
     const interp = d3.geoInterpolate([this.view.lon, this.view.lat], [target.lon, target.lat]);
     const start = performance.now();
     const step = (now) => {
-      const k = Math.min(1, (now - start) / ms);
+      const k = Math.min(1, Math.max(0, (now - start) / ms));
       const [lon, lat] = interp(ease(k));
       this.view = { lat, lon };
       this.render();
@@ -219,7 +273,33 @@ export class Globe {
     this.render();
   }
 
-  // ---------- dragging ----------
+  // Glide the guess along the great circle to `target`, calling `onMove` each frame.
+  travelTo(target, onMove) {
+    this.stopTravel();
+    const from = [this.guess.lon, this.guess.lat];
+    const to = [target.lon, target.lat];
+    const d = d3.geoDistance(from, to);
+    if (reduceMotion || d < 1e-3) {
+      onMove(target);
+      return;
+    }
+    const interp = d3.geoInterpolate(from, to);
+    const ms = Math.min(1100, 320 + d * 420);
+    const start = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, Math.max(0, (now - start) / ms));
+      const [lon, lat] = interp(ease(k));
+      onMove({ lat, lon });
+      if (k < 1) this.travel = requestAnimationFrame(step);
+    };
+    this.travel = requestAnimationFrame(step);
+  }
+
+  stopTravel() {
+    cancelAnimationFrame(this.travel);
+  }
+
+  // ---------- dragging the point ----------
 
   // Pointer position → { lat, lon } on the visible hemisphere (clamped to the rim).
   pointerToLatLon(e) {
@@ -236,45 +316,37 @@ export class Globe {
     return { lat, lon };
   }
 
-  // Latitude circle drags north–south, meridian drags east–west, point drags anywhere.
   enableDrag(onMove) {
-    const handles = [
-      [this.els.parallelHit, { lat: true }],
-      [this.els.meridianHit, { lon: true }],
-      [this.els.pointHit, { lat: true, lon: true }],
-    ];
-    for (const [el, axes] of handles) {
-      const move = (e) => {
-        const { lat, lon } = this.pointerToLatLon(e);
-        onMove({ lat: axes.lat ? lat : undefined, lon: axes.lon ? lon : undefined });
-      };
-      el.addEventListener("pointerdown", (e) => {
-        if (this.dragDisabled || e.button > 0) return;
-        e.preventDefault();
-        el.setPointerCapture(e.pointerId);
-        cancelAnimationFrame(this.anim);
-        this.dragging = true;
-        this.container.classList.add("dragging");
-        move(e);
-      });
-      el.addEventListener("pointermove", (e) => {
-        if (el.hasPointerCapture(e.pointerId)) move(e);
-      });
-      const end = (e) => {
-        if (!el.hasPointerCapture(e.pointerId)) return;
-        el.releasePointerCapture(e.pointerId);
-        this.dragging = false;
-        this.container.classList.remove("dragging");
-        const v = this.leashedView(this.guess);
-        if (v) this.animateView(v);
-      };
-      el.addEventListener("pointerup", end);
-      el.addEventListener("pointercancel", end);
-    }
+    const el = this.els.pointHit;
+    const move = (e) => onMove(this.pointerToLatLon(e));
+    el.addEventListener("pointerdown", (e) => {
+      if (this.dragDisabled || e.button > 0) return;
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      cancelAnimationFrame(this.anim);
+      this.stopTravel();
+      this.dragging = true;
+      this.container.classList.add("dragging");
+      move(e);
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (el.hasPointerCapture(e.pointerId)) move(e);
+    });
+    const end = (e) => {
+      if (!el.hasPointerCapture(e.pointerId)) return;
+      el.releasePointerCapture(e.pointerId);
+      this.dragging = false;
+      this.container.classList.remove("dragging");
+      const v = this.leashedView(this.guess);
+      if (v) this.animateView(v);
+    };
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
   }
 
   disableDrag() {
     this.dragDisabled = true;
+    this.stopTravel();
     this.container.classList.add("locked");
   }
 
@@ -291,6 +363,7 @@ export class Globe {
       };
       if (!(e.key in moves)) return;
       e.preventDefault();
+      this.stopTravel();
       onMove(moves[e.key]);
     });
   }
@@ -320,14 +393,5 @@ export class Globe {
   focusClientPoint() {
     const target = this.actual ?? this.guess;
     return this.toClient(this.projection([target.lon, target.lat]));
-  }
-
-  centerClientPoint() {
-    return this.toClient([C, C]);
-  }
-
-  clientRadius() {
-    const ctm = this.svg.getScreenCTM();
-    return ctm ? R * Math.hypot(ctm.a, ctm.b) : 0;
   }
 }

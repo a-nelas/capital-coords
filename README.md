@@ -4,11 +4,11 @@ A daily geography game. Each day everyone gets the same capital city. Move a poi
 
 ## How to play
 
-- Drag the point anywhere on the globe. Drag the latitude circle to move only north–south, or the meridian to move only east–west. The globe turns to keep the point in front, and dragging anywhere else on the globe spins it to look around.
-- Guesses are whole degrees, shown under the globe. For fine adjustments, focus the globe and use the arrow keys: 1° per step, or 10° with Shift.
-- The eye follows your mouse around the page. Click it (or focus it and press Enter) to blink and lock in your guess.
+- Tap a spot on the globe and the point glides there, or drag the point itself. Dragging anywhere else on the globe spins it to look around. The globe turns to keep the point in front.
+- Guesses are whole degrees. The latitude is shown on the point's latitude circle and the longitude on its meridian. For fine adjustments, focus the globe and use the arrow keys: 1° per step, or 10° with Shift.
+- The eye follows your mouse around the page and blinks now and then. Click it (or focus it and press Enter) to blink and lock in your guess.
 - You get one guess per day. Matching the city's coordinates rounded to whole degrees is a 5,000-point bullseye. Any other guess is scored by great-circle distance: `5000 · e^(−km / 1500)`.
-- After guessing, the real city appears on the globe with its coordinates, next to your score. The share button copies a result summary. A new capital arrives at midnight (your local time).
+- After guessing, the real city appears on the globe with its coordinates beside it, and your score appears under the city's name. The share button copies a result summary. A new capital arrives at midnight (your local time).
 
 ## Running locally
 
@@ -35,8 +35,8 @@ It's a static site with no build step:
 | `index.html`, `style.css` | Layout, styling and the eye artwork (inline SVG) |
 | `js/capitals.js` | 194 capitals: the UN member states plus Vatican City |
 | `js/daily.js` | Turns the local date into a puzzle number and picks a capital with a seeded shuffle, so there are no repeats within a 194-day cycle |
-| `js/globe.js` | Orthographic globe, draggable point and guide lines, and the answer reveal |
-| `js/eye.js` | Moves the eye's iris to follow the mouse (or the point), and the blink |
+| `js/globe.js` | Orthographic globe: the point (drag or tap to move), its labelled guide lines, spinning, and the answer reveal |
+| `js/eye.js` | Moves the eye's iris to follow the mouse (or the point), and blinks: now and then on its own, and on click |
 | `js/game.js` | Scoring, saved results (in `localStorage`) and sharing |
 
 Text uses the [DSEG](https://github.com/keshikan/DSEG) clock-display fonts: seven segments for numbers and 14 segments for city names, which seven segments can't spell. The globe uses [d3](https://d3js.org) and [world-atlas](https://github.com/topojson/world-atlas) country shapes from the jsDelivr CDN.

@@ -1,7 +1,7 @@
-import { CAPITALS } from "./capitals.js?v=6";
-import { getPuzzle, msUntilNextPuzzle } from "./daily.js?v=6";
-import { Globe } from "./globe.js?v=6";
-import { createEye } from "./eye.js?v=6";
+import { CAPITALS } from "./capitals.js?v=7";
+import { getPuzzle, msUntilNextPuzzle } from "./daily.js?v=7";
+import { Globe } from "./globe.js?v=7";
+import { createEye } from "./eye.js?v=7";
 
 const GAME_NAME = "Capital Coords";
 const STORAGE_KEY = "capital-coords:v1";
@@ -18,17 +18,32 @@ const fmtDeg = (v, pos, neg) => {
   return r === 0 ? "0°" : `${Math.abs(r)}° ${r > 0 ? pos : neg}`;
 };
 
-// Shows a degree value in the segment font, with the degree sign drawn as a ring.
-function showDeg(el, v, pos, neg) {
+// A degree value for the segment font, with the degree sign drawn as a ring.
+function degNodes(v, pos, neg) {
   const r = Math.round(v);
   const ring = document.createElement("span");
   ring.className = "ring";
   const hemi = document.createElement("span");
   hemi.className = "hemi";
   hemi.textContent = r === 0 ? "" : r > 0 ? pos : neg;
-  el.replaceChildren(String(Math.abs(r)), ring, hemi);
+  return [String(Math.abs(r)), ring, hemi];
+}
+
+function showDeg(el, v, pos, neg) {
+  el.replaceChildren(...degNodes(v, pos, neg));
   el.setAttribute("aria-label", fmtDeg(v, pos, neg));
 }
+
+// The segment font only has plain letters: drop accents and apostrophes, and
+// use "!" (the font's full-width blank) plus a zero-width space for spaces, so
+// long names can still wrap.
+const segmentText = (s) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9 .,-]/g, "")
+    .replace(/ /g, "!​");
 
 function haversineKm(a, b) {
   const R = 6371;
@@ -72,19 +87,15 @@ const { capital } = puzzle;
 const store = loadStore();
 
 document.title = `${GAME_NAME} #${puzzle.number}`;
-// The segment font only has plain letters: drop accents and apostrophes, and
-// use "!" (the font's full-width blank) for spaces.
-$("#city").textContent = capital.city
-  .normalize("NFD")
-  .replace(/[̀-ͯ]/g, "")
-  .toUpperCase()
-  .replace(/[^A-Z0-9 .,-]/g, "")
-  .replace(/ /g, "!");
-$("#city").setAttribute("aria-label", `${capital.city}, ${capital.country}`);
+$("#city").textContent = segmentText(capital.city);
+$("#country").textContent = capital.country === capital.city ? "" : segmentText(capital.country);
+$(".place").setAttribute("aria-label", `${capital.city}, ${capital.country}`);
 
 const globe = new Globe($("#globe"));
+globe.attachLabels({ lat: $("#lat-value"), lon: $("#lon-value"), actual: $("#actual-value") });
 const eyeEl = $("#eye");
 const eye = createEye(eyeEl);
+eye.scheduleIdleBlinks();
 globe.loadLand().catch((err) => console.warn(err));
 
 // ---------- the guess ----------
@@ -102,10 +113,11 @@ function setGuess({ lat, lon }) {
   showDeg($("#lon-value"), guess.lon, "E", "W");
 }
 
-// On the globe: the latitude circle drags north–south, the meridian drags
-// east–west, the point drags in any direction, and anything else spins it.
+// On the globe: drag the point anywhere, tap a spot to send the point gliding
+// there, or drag anywhere else to spin the globe.
 globe.enableDrag(setGuess);
 globe.enableKeys(setGuess);
+globe.onTap = (spot) => globe.travelTo(spot, setGuess);
 setGuess(guess);
 
 // ---------- the eye's gaze ----------
@@ -155,16 +167,18 @@ function showResult(result, animate) {
   globe.reveal(capital, animate);
   eye.setPupil(0.55);
 
-  $("#score").hidden = false;
+  $("#result").hidden = false;
   $("#score").textContent = String(result.score);
   $("#score").setAttribute("aria-label", `Score ${result.score} of ${MAX_SCORE}, ${result.km} km away`);
-  $("#lat-actual").hidden = false;
-  $("#lon-actual").hidden = false;
-  showDeg($("#lat-actual"), capital.lat, "N", "S");
-  showDeg($("#lon-actual"), capital.lon, "E", "W");
+
+  // The real city's coordinates sit beside its dot on the globe.
+  const actual = $("#actual-value");
+  const gap = document.createElement("span");
+  gap.className = "gap";
+  actual.replaceChildren(...degNodes(capital.lat, "N", "S"), gap, ...degNodes(capital.lon, "E", "W"));
+  actual.setAttribute("aria-label", `${capital.city}: ${fmtDeg(capital.lat, "N", "S")}, ${fmtDeg(capital.lon, "E", "W")}`);
 
   const share = $("#share");
-  share.hidden = false;
   share.onclick = () => copyResult(result, share);
 }
 

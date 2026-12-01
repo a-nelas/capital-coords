@@ -92,31 +92,61 @@ export function createEye(svg) {
     }
   }
 
-  // Close and reopen the eye; `onClosed` runs while it is shut.
+  // Close and reopen the eye; `onClosed` runs while it is shut. A request
+  // during a blink joins it if the lid hasn't shut yet, or blinks again after.
+  let closedCallbacks = [];
+  let shut = false;
+  let queued = null;
   function blink(onClosed) {
-    if (blinking) return;
-    blinking = true;
-    if (reduceMotion) {
-      onClosed?.();
-      blinking = false;
+    if (blinking) {
+      if (!shut) {
+        if (onClosed) closedCallbacks.push(onClosed);
+      } else if (onClosed) {
+        queued = onClosed;
+      }
       return;
     }
+    if (reduceMotion) {
+      onClosed?.();
+      return;
+    }
+    blinking = true;
+    shut = false;
+    closedCallbacks = onClosed ? [onClosed] : [];
     const start = performance.now();
-    let fired = false;
     const step = (now) => {
-      const t = Math.min(1, (now - start) / BLINK_MS);
+      // rAF timestamps can predate `start` slightly; clamp so the lid never opens wider.
+      const t = Math.min(1, Math.max(0, (now - start) / BLINK_MS));
       setLid(1 - Math.sin(Math.PI * t));
-      if (!fired && t >= 0.5) {
-        fired = true;
-        onClosed?.();
+      if (!shut && t >= 0.5) {
+        shut = true;
+        closedCallbacks.forEach((cb) => cb());
+        closedCallbacks = [];
       }
-      if (t < 1) requestAnimationFrame(step);
-      else {
-        lidParts.forEach((p) => p.removeAttribute("transform"));
-        blinking = false;
+      if (t < 1) {
+        requestAnimationFrame(step);
+        return;
+      }
+      lidParts.forEach((p) => p.removeAttribute("transform"));
+      blinking = false;
+      if (queued) {
+        const next = queued;
+        queued = null;
+        blink(next);
       }
     };
     requestAnimationFrame(step);
+  }
+
+  // Blink on its own every few seconds.
+  function scheduleIdleBlinks(minMs = 2500, maxMs = 6500) {
+    const next = () => {
+      setTimeout(() => {
+        if (!document.hidden) blink();
+        next();
+      }, minMs + Math.random() * (maxMs - minMs));
+    };
+    next();
   }
 
   // Shorten each lash by scaling it toward its root, where it meets the lid
@@ -127,5 +157,5 @@ export function createEye(svg) {
   }
 
   draw();
-  return { lookAt, setPupil, blink };
+  return { lookAt, setPupil, blink, scheduleIdleBlinks };
 }

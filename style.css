@@ -24,9 +24,8 @@
   --night-guide: #6fe09a;
   --night-actual: #ff8a5c;
 
-  /* sizing: room taken by the city name above and the degrees below */
-  --chrome: 168px;
-  --eye-w: clamp(220px, 28vw, 440px);
+  /* sizing */
+  --side-w: clamp(220px, 28vw, 440px);
   color-scheme: light;
 }
 
@@ -42,38 +41,43 @@ body {
   overflow-x: hidden;
 }
 
+/* ---------- layout: globe (left, as big as fits) and a side column (right) ---------- */
+
 .app {
   min-height: 100vh;
   min-height: 100svh;
-  padding: 16px 16px 20px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.city {
-  margin: 4px 0 10px;
-  font-family: "DSEG14", "DSEG7", ui-monospace, monospace;
-  font-weight: 400;
-  font-size: clamp(1.5rem, 5vw, 2.6rem);
-  letter-spacing: 0.06em;
-  text-align: center;
-  line-height: 1.2;
-}
-
-/* ---------- stage: globe (left, as big as fits) and eye (right) ---------- */
-
-.stage {
-  flex: 1;
-  width: 100%;
+  padding: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: clamp(12px, 3vw, 56px);
 }
 
+.side {
+  width: var(--side-w);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+/* City and country, under the eye. */
+.place {
+  margin: 0;
+  font-family: "DSEG14", "DSEG7", ui-monospace, monospace;
+  font-weight: 400;
+  text-align: center;
+  line-height: 1.25;
+  letter-spacing: 0.05em;
+  overflow-wrap: anywhere;
+}
+.city { display: block; font-size: clamp(1.2rem, 2.5vw, 2.1rem); }
+.country { display: block; margin-top: 6px; font-size: clamp(0.8rem, 1.5vw, 1.2rem); color: #5f7a69; }
+
 .globe {
-  --size: min(calc(100svh - var(--chrome)), calc(100vw - var(--eye-w) - 72px));
+  --size: min(calc(100svh - 32px), calc(100vw - var(--side-w) - 72px));
+  position: relative;
   width: var(--size);
   height: var(--size);
   flex: none;
@@ -95,20 +99,17 @@ body {
 .globe .dot-guess { fill: var(--night-guide); filter: drop-shadow(0 0 6px rgba(111, 224, 154, 0.8)); }
 .globe .dot-actual { fill: var(--night-actual); filter: drop-shadow(0 0 6px rgba(255, 138, 92, 0.8)); }
 
-/* Wide invisible strokes / circles make the thin guides easy to grab. */
-.globe .hit { fill: none; stroke: transparent; stroke-width: 24; pointer-events: stroke; }
+/* A wide invisible circle makes the point easy to grab. */
 .globe .hit-point { fill: transparent; stroke: none; pointer-events: all; cursor: grab; }
-.globe .hit-lat { cursor: ns-resize; }
-.globe .hit-lon { cursor: ew-resize; }
-.globe.dragging svg, .globe.dragging .hit { cursor: grabbing; }
+.globe.dragging svg, .globe.dragging .hit-point { cursor: grabbing; }
 .globe.dragging .guide { opacity: 1; stroke-width: 2; }
-.globe.locked .hit { pointer-events: none; }
+.globe.locked .hit-point { pointer-events: none; }
 .globe.locked .guide { opacity: 0.3; }
 
 /* The eye is the lock-in button. */
 .eye {
   display: block;
-  width: var(--eye-w);
+  width: 100%;
   height: auto;
   flex: none;
   cursor: pointer;
@@ -121,34 +122,44 @@ body {
 .done .eye { cursor: default; }
 .done .eye:hover { transform: none; }
 
-/* Tall screens: eye under the globe. */
+/* Tall screens: the side column goes under the globe. */
 @media (max-aspect-ratio: 1/1) {
-  :root { --eye-w: min(60vw, 320px); }
-  .stage { flex-direction: column; gap: 4px; }
-  .globe { --size: min(calc(100vw - 24px), calc(100svh - var(--chrome) - var(--eye-w) / 1.58)); }
+  :root { --side-w: min(64vw, 300px); }
+  .app { flex-direction: column; gap: 6px; }
+  .side { gap: 8px; }
+  .globe { --size: min(calc(100vw - 24px), calc(100svh - 150px - var(--side-w) / 1.58)); }
 }
 
-/* ---------- degrees & result ---------- */
-
-.controls {
-  width: 100%;
-  max-width: 520px;
-  margin-top: 12px;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: start;
-  gap: 12px;
-}
-.axis { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+/* ---------- degrees on the lines ---------- */
 
 .deg {
   display: inline-flex;
   align-items: flex-start;
-  font-size: 1.5rem;
   line-height: 1;
   white-space: nowrap;
 }
-.deg.actual { color: var(--actual); font-size: 1.1rem; }
+/* Small chips centred on the latitude circle and meridian; they cover the line beneath. */
+.globe .deg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 5px 7px 4px;
+  border-radius: 7px;
+  font-size: clamp(0.8rem, 1.7vw, 1.15rem);
+  color: var(--night-guide);
+  background: rgba(5, 11, 20, 0.9);
+  border: 1px solid rgba(111, 224, 154, 0.5);
+  pointer-events: none;
+}
+/* The real city's coordinates, beside its dot (flipped left near the right edge). */
+.globe .actual-label {
+  color: var(--night-actual);
+  border-color: rgba(255, 138, 92, 0.55);
+  transform: translate(16px, -50%);
+}
+.globe .actual-label.flip { transform: translate(calc(-100% - 16px), -50%); }
+.deg .gap { width: 0.6em; }
 /* N/S/E/W need the 14-segment face (7 segments can't draw W or a clear S). */
 .deg .hemi { font-family: "DSEG14", "DSEG7", monospace; }
 /* Degree sign drawn as a small ring (the segment font has none). */
@@ -160,7 +171,7 @@ body {
   border-radius: 50%;
 }
 
-.center { display: flex; align-items: center; gap: 12px; min-width: 40px; }
+.result { display: flex; align-items: center; gap: 12px; }
 
 .round-btn {
   display: grid;
@@ -190,7 +201,7 @@ body {
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 
 @media (max-width: 420px) {
-  .deg { font-size: 1.15rem; }
-  .deg.actual { font-size: 0.9rem; }
   .score { font-size: 1.35rem; }
+  .city { font-size: 1.1rem; }
+  .country { font-size: 0.75rem; }
 }
