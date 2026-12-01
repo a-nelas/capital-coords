@@ -38,9 +38,17 @@ export class Globe {
 
     const svg = (this.svg = svgEl("svg", { viewBox: `0 0 ${SIZE} ${SIZE}`, "aria-hidden": "true" }));
     const defs = svgEl("defs", {}, svg);
-    const grad = svgEl("radialGradient", { id: "sphere-shade", cx: "38%", cy: "32%", r: "75%" }, defs);
-    svgEl("stop", { offset: "0", "stop-color": "#ffffff" }, grad);
-    svgEl("stop", { offset: "1", "stop-color": "#e6ede8" }, grad);
+    // Night: a deep navy sphere, lit faintly from the upper left, with a thin
+    // atmospheric glow around the rim.
+    const grad = svgEl("radialGradient", { id: "sphere-shade", cx: "36%", cy: "30%", r: "80%" }, defs);
+    svgEl("stop", { offset: "0", "stop-color": "#1c3452" }, grad);
+    svgEl("stop", { offset: "0.6", "stop-color": "#0d1c2e" }, grad);
+    svgEl("stop", { offset: "1", "stop-color": "#050b14" }, grad);
+    const GLOW = R * 1.06;
+    const glow = svgEl("radialGradient", { id: "atmosphere", cx: C, cy: C, r: GLOW, gradientUnits: "userSpaceOnUse" }, defs);
+    svgEl("stop", { offset: R / GLOW - 0.01, "stop-color": "#5b8fd6", "stop-opacity": "0.55" }, glow);
+    svgEl("stop", { offset: "1", "stop-color": "#5b8fd6", "stop-opacity": "0" }, glow);
+    svgEl("circle", { cx: C, cy: C, r: GLOW, fill: "url(#atmosphere)", "pointer-events": "none" }, svg);
 
     this.els = {
       sphere: svgEl("path", { class: "sphere", fill: "url(#sphere-shade)" }, svg),
@@ -268,6 +276,23 @@ export class Globe {
   disableDrag() {
     this.dragDisabled = true;
     this.container.classList.add("locked");
+  }
+
+  // Arrow keys move the guess while the globe has focus (Shift for 10°).
+  enableKeys(onMove) {
+    this.container.tabIndex = 0;
+    this.container.addEventListener("keydown", (e) => {
+      if (this.dragDisabled) return;
+      const step = e.shiftKey ? 10 : 1;
+      const { lat, lon } = this.guess;
+      const moves = {
+        ArrowUp: { lat: lat + step }, ArrowDown: { lat: lat - step },
+        ArrowRight: { lon: lon + step }, ArrowLeft: { lon: lon - step },
+      };
+      if (!(e.key in moves)) return;
+      e.preventDefault();
+      onMove(moves[e.key]);
+    });
   }
 
   // ---------- reveal ----------

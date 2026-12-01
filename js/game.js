@@ -1,8 +1,7 @@
-import { CAPITALS } from "./capitals.js";
-import { getPuzzle, msUntilNextPuzzle } from "./daily.js";
-import { createSlider } from "./sliders.js";
-import { Globe } from "./globe.js";
-import { createEye } from "./eye.js";
+import { CAPITALS } from "./capitals.js?v=6";
+import { getPuzzle, msUntilNextPuzzle } from "./daily.js?v=6";
+import { Globe } from "./globe.js?v=6";
+import { createEye } from "./eye.js?v=6";
 
 const GAME_NAME = "Capital Coords";
 const STORAGE_KEY = "capital-coords:v1";
@@ -18,8 +17,6 @@ const fmtDeg = (v, pos, neg) => {
   const r = Math.round(v);
   return r === 0 ? "0°" : `${Math.abs(r)}° ${r > 0 ? pos : neg}`;
 };
-const fmtLat = (v) => fmtDeg(v, "N", "S");
-const fmtLon = (v) => fmtDeg(v, "E", "W");
 
 // Shows a degree value in the segment font, with the degree sign drawn as a ring.
 function showDeg(el, v, pos, neg) {
@@ -32,7 +29,6 @@ function showDeg(el, v, pos, neg) {
   el.replaceChildren(String(Math.abs(r)), ring, hemi);
   el.setAttribute("aria-label", fmtDeg(v, pos, neg));
 }
-const range = (from, to, step) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
 
 function haversineKm(a, b) {
   const R = 6371;
@@ -87,41 +83,59 @@ $("#city").textContent = capital.city
 $("#city").setAttribute("aria-label", `${capital.city}, ${capital.country}`);
 
 const globe = new Globe($("#globe"));
-const eye = createEye($("#eye"));
-const lookAtFocus = () => eye.lookAt(globe.focusClientPoint(), globe.centerClientPoint(), globe.clientRadius());
-globe.onRender = lookAtFocus;
-addEventListener("resize", lookAtFocus);
+const eyeEl = $("#eye");
+const eye = createEye(eyeEl);
 globe.loadLand().catch((err) => console.warn(err));
 
-function updateGuess() {
-  const lat = latSlider.value;
-  const lon = lonSlider.value;
-  globe.setGuess(lat, lon);
-  showDeg($("#lat-value"), lat, "N", "S");
-  showDeg($("#lon-value"), lon, "E", "W");
+// ---------- the guess ----------
+
+const guess = { lat: 0, lon: 0 };
+let locked = false;
+
+// Whole degrees; latitude stops at the poles, longitude wraps around.
+function setGuess({ lat, lon }) {
+  if (locked) return;
+  if (lat !== undefined) guess.lat = Math.max(-90, Math.min(90, Math.round(lat)));
+  if (lon !== undefined) guess.lon = ((((Math.round(lon) + 180) % 360) + 360) % 360) - 180;
+  globe.setGuess(guess.lat, guess.lon);
+  showDeg($("#lat-value"), guess.lat, "N", "S");
+  showDeg($("#lon-value"), guess.lon, "E", "W");
 }
 
-const latSlider = createSlider($("#lat-slider"), {
-  min: -90, max: 90, orientation: "vertical", label: "Latitude",
-  format: fmtLat, ticks: range(-60, 60, 30), onChange: updateGuess,
-});
-const lonSlider = createSlider($("#lon-slider"), {
-  min: -180, max: 180, orientation: "horizontal", label: "Longitude",
-  format: fmtLon, ticks: range(-150, 150, 30), onChange: updateGuess,
-});
-updateGuess();
-
 // On the globe: the latitude circle drags north–south, the meridian drags
-// east–west, and the point drags in any direction.
-globe.enableDrag(({ lat, lon }) => {
-  if (lat !== undefined) latSlider.set(lat);
-  if (lon !== undefined) lonSlider.set(lon);
+// east–west, the point drags in any direction, and anything else spins it.
+globe.enableDrag(setGuess);
+globe.enableKeys(setGuess);
+setGuess(guess);
+
+// ---------- the eye's gaze ----------
+
+// It follows the pointer around the page; with no pointer (touch devices,
+// or the mouse outside the window) it looks at the point on the globe.
+let pointer = null;
+const look = () => eye.lookAt(pointer ?? globe.focusClientPoint());
+globe.onRender = () => { if (!pointer) look(); };
+addEventListener("pointermove", (e) => { pointer = { x: e.clientX, y: e.clientY }; look(); }, { passive: true });
+addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") { pointer = null; look(); } });
+document.addEventListener("mouseout", (e) => { if (!e.relatedTarget) { pointer = null; look(); } });
+addEventListener("resize", look);
+addEventListener("scroll", look, { passive: true });
+
+// Clicking the eye blinks and locks in the guess while the lid is shut.
+function lockIn() {
+  eye.blink(() => { if (!locked) submit(); });
+}
+eyeEl.addEventListener("click", lockIn);
+eyeEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    lockIn();
+  }
 });
 
-// ---------- guess & result ----------
+// ---------- result ----------
 
 function submit() {
-  const guess = { lat: latSlider.value, lon: lonSlider.value };
   const km = haversineKm(guess, capital);
   const result = { lat: guess.lat, lon: guess.lon, km: Math.round(km), score: scoreFor(km, isBullseye(guess, capital)) };
   if (!puzzle.practice) {
@@ -132,18 +146,15 @@ function submit() {
 }
 
 function showResult(result, animate) {
-  latSlider.set(result.lat, false);
-  lonSlider.set(result.lon, false);
-  updateGuess();
-  latSlider.setDisabled(true);
-  lonSlider.setDisabled(true);
+  setGuess(result);
+  locked = true;
   globe.disableDrag();
   document.body.classList.add("done");
+  eyeEl.setAttribute("aria-label", "Blink");
 
   globe.reveal(capital, animate);
   eye.setPupil(0.55);
 
-  $("#submit").hidden = true;
   $("#score").hidden = false;
   $("#score").textContent = String(result.score);
   $("#score").setAttribute("aria-label", `Score ${result.score} of ${MAX_SCORE}, ${result.km} km away`);
@@ -175,8 +186,6 @@ async function copyResult(result, button) {
     else window.prompt("Copy your result:", text);
   }
 }
-
-$("#submit").addEventListener("click", submit);
 
 // A new capital at local midnight.
 if (!puzzle.practice) setTimeout(() => location.reload(), msUntilNextPuzzle() + 1000);

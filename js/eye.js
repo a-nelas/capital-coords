@@ -1,12 +1,17 @@
-// The drawn eye: its iris follows a point on screen (the guess on the globe).
+// The drawn eye: its iris looks toward a point on the page, and it can blink.
 
 const IRIS_BASE = { x: 669.775, y: 215.311 }; // where the iris is drawn in the art
 const REST = { x: 338, y: 262 }; // iris centre when looking straight ahead
 const REACH = { x: 64, y: 40 }; // how far the iris can travel from REST
-const TOWARD_GLOBE = 30; // offset toward the globe's centre
-const ACROSS_GLOBE = { x: 30, y: 34 }; // extra offset as the point moves across the globe
+const NEAR = 260; // distance (in art units) at which the gaze is about two-thirds of the way out
 const IRIS_SCALE = 0.86;
 const LASH_LENGTH = 0.72; // lashes are drawn at this fraction of the original art
+
+// Blink: the lid closes across the eye's long axis, which tilts up to the right.
+const LID_ORIGIN = { x: 392, y: 304 }; // on the lower lid line
+const EYE_TILT = -26.5; // degrees
+const BLINK_MS = 300;
+
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function setTransform(el, x, y, rot, sx, sy, ox, oy) {
@@ -19,9 +24,11 @@ function setTransform(el, x, y, rot, sx, sy, ox, oy) {
 export function createEye(svg) {
   const iris = svg.querySelector("#iris-pupil");
   const pupil = svg.querySelector("#pupil");
+  const lidParts = [svg.querySelector("#eye-art"), svg.querySelector("#lashes-top")];
   const cur = { x: 0, y: 0, pupil: 1 };
   const target = { x: 0, y: 0, pupil: 1 };
   let raf = 0;
+  let blinking = false;
 
   function draw() {
     const nx = cur.x / REACH.x;
@@ -34,9 +41,8 @@ export function createEye(svg) {
   }
 
   function tick() {
-    const k = 0.22;
-    cur.x += (target.x - cur.x) * k;
-    cur.y += (target.y - cur.y) * k;
+    cur.x += (target.x - cur.x) * 0.25;
+    cur.y += (target.y - cur.y) * 0.25;
     cur.pupil += (target.pupil - cur.pupil) * 0.08;
     const done =
       Math.abs(target.x - cur.x) < 0.05 && Math.abs(target.y - cur.y) < 0.05 && Math.abs(target.pupil - cur.pupil) < 0.002;
@@ -54,33 +60,63 @@ export function createEye(svg) {
     }
   }
 
-  const toEye = (pt) => new DOMPoint(pt.x, pt.y).matrixTransform(svg.getScreenCTM().inverse());
-
-  // Looks toward the globe, then further toward wherever `point` sits on it.
-  // All arguments are in client pixels.
-  function lookAt(point, center, radius) {
-    if (!point || !center || !radius || !svg.getScreenCTM()) return;
-    const p = toEye(point);
-    const c = toEye(center);
-    const r = Math.abs(toEye({ x: center.x + radius, y: center.y }).x - c.x) || 1;
-    const toC = { x: c.x - REST.x, y: c.y - REST.y };
-    const len = Math.hypot(toC.x, toC.y) || 1;
-    let x = (toC.x / len) * TOWARD_GLOBE + ((p.x - c.x) / r) * ACROSS_GLOBE.x;
-    let y = (toC.y / len) * TOWARD_GLOBE + ((p.y - c.y) / r) * ACROSS_GLOBE.y;
-    // Keep the iris inside an ellipse around its resting place.
-    const e = Math.hypot(x / REACH.x, y / REACH.y);
-    if (e > 1) {
-      x /= e;
-      y /= e;
-    }
-    target.x = x;
-    target.y = y;
+  // Look toward a point given in client (page viewport) pixels.
+  function lookAt(point) {
+    const ctm = svg.getScreenCTM();
+    if (!point || !ctm) return;
+    const p = new DOMPoint(point.x, point.y).matrixTransform(ctm.inverse());
+    const dx = p.x - REST.x;
+    const dy = p.y - REST.y;
+    const dist = Math.hypot(dx, dy);
+    // Close targets move the iris a little, distant ones push it toward the rim.
+    const amount = dist / (dist + NEAR / 2);
+    const ux = dist ? dx / dist : 0;
+    const uy = dist ? dy / dist : 0;
+    target.x = ux * amount * REACH.x;
+    target.y = uy * amount * REACH.y;
     animate();
   }
 
   function setPupil(scale) {
     target.pupil = scale;
     animate();
+  }
+
+  function setLid(open) {
+    const s = Math.max(0.04, open);
+    for (const part of lidParts) {
+      part.setAttribute(
+        "transform",
+        `translate(${LID_ORIGIN.x} ${LID_ORIGIN.y}) rotate(${EYE_TILT}) scale(1 ${s.toFixed(3)}) rotate(${-EYE_TILT}) translate(${-LID_ORIGIN.x} ${-LID_ORIGIN.y})`,
+      );
+    }
+  }
+
+  // Close and reopen the eye; `onClosed` runs while it is shut.
+  function blink(onClosed) {
+    if (blinking) return;
+    blinking = true;
+    if (reduceMotion) {
+      onClosed?.();
+      blinking = false;
+      return;
+    }
+    const start = performance.now();
+    let fired = false;
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / BLINK_MS);
+      setLid(1 - Math.sin(Math.PI * t));
+      if (!fired && t >= 0.5) {
+        fired = true;
+        onClosed?.();
+      }
+      if (t < 1) requestAnimationFrame(step);
+      else {
+        lidParts.forEach((p) => p.removeAttribute("transform"));
+        blinking = false;
+      }
+    };
+    requestAnimationFrame(step);
   }
 
   // Shorten each lash by scaling it toward its root, where it meets the lid
@@ -91,5 +127,5 @@ export function createEye(svg) {
   }
 
   draw();
-  return { lookAt, setPupil };
+  return { lookAt, setPupil, blink };
 }

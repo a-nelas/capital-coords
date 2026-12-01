@@ -1,12 +1,12 @@
 # Capital Coords 🌍
 
-A daily geography game. Each day everyone gets the same capital city. Drag the **latitude** bar (left) and the **longitude** bar (bottom) to move a point on the globe while a drawn eye watches it. When it's where you think the city is, lock in your one guess.
+A daily geography game. Each day everyone gets the same capital city. Move a point on a night-time globe to where you think the city is, then click the eye to lock in your one guess.
 
 ## How to play
 
-- The vertical bar sets latitude, from 90° S to 90° N. The horizontal bar sets longitude, from 180° W to 180° E.
-- You can also drag on the globe itself: the latitude circle moves north–south, the meridian moves east–west, and the point moves freely in any direction. The globe turns to keep the point in front. Dragging anywhere else on the globe spins it to look around.
-- Guesses are whole degrees. For fine adjustments, focus a bar and use the arrow keys: 1° per step, or 10° with Shift.
+- Drag the point anywhere on the globe. Drag the latitude circle to move only north–south, or the meridian to move only east–west. The globe turns to keep the point in front, and dragging anywhere else on the globe spins it to look around.
+- Guesses are whole degrees, shown under the globe. For fine adjustments, focus the globe and use the arrow keys: 1° per step, or 10° with Shift.
+- The eye follows your mouse around the page. Click it (or focus it and press Enter) to blink and lock in your guess.
 - You get one guess per day. Matching the city's coordinates rounded to whole degrees is a 5,000-point bullseye. Any other guess is scored by great-circle distance: `5000 · e^(−km / 1500)`.
 - After guessing, the real city appears on the globe with its coordinates, next to your score. The share button copies a result summary. A new capital arrives at midnight (your local time).
 
@@ -35,11 +35,12 @@ It's a static site with no build step:
 | `index.html`, `style.css` | Layout, styling and the eye artwork (inline SVG) |
 | `js/capitals.js` | 194 capitals: the UN member states plus Vatican City |
 | `js/daily.js` | Turns the local date into a puzzle number and picks a capital with a seeded shuffle, so there are no repeats within a 194-day cycle |
-| `js/sliders.js` | Draggable degree bars with keyboard and touch support |
 | `js/globe.js` | Orthographic globe, draggable point and guide lines, and the answer reveal |
-| `js/eye.js` | Moves the eye's iris to look at the point on the globe |
+| `js/eye.js` | Moves the eye's iris to follow the mouse (or the point), and the blink |
 | `js/game.js` | Scoring, saved results (in `localStorage`) and sharing |
 
 Text uses the [DSEG](https://github.com/keshikan/DSEG) clock-display fonts: seven segments for numbers and 14 segments for city names, which seven segments can't spell. The globe uses [d3](https://d3js.org) and [world-atlas](https://github.com/topojson/world-atlas) country shapes from the jsDelivr CDN.
+
+> When you change a script or the stylesheet, bump the `?v=` number in `index.html` and in the imports at the top of `js/game.js`. That stops returning players from mixing a new page with old cached files.
 
 > Editing the capitals list (adding, removing or reordering entries) changes the future daily order. Fixing a coordinate in place is safe.
