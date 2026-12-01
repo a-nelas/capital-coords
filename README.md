@@ -1,0 +1,43 @@
+# Capital Coords 🌍
+
+A daily geography game. Each day everyone gets the same capital city. Drag the **latitude** bar (left) and the **longitude** bar (bottom) to move the crosshair. When it's where you think the city is, lock in your one guess.
+
+## How to play
+
+- The vertical bar sets latitude, from 90° S to 90° N. The horizontal bar sets longitude, from 180° W to 180° E.
+- For fine adjustments, use the − / + buttons (hold to repeat). Or focus a bar and use the arrow keys: 0.1° per step, or 1° with Shift.
+- You get one guess per day. It's scored out of 5,000 by great-circle distance: `5000 · e^(−km / 1500)`.
+- Share your result, then come back after midnight (your local time) for a new capital.
+
+## Running locally
+
+ES modules need an HTTP server, so opening the file directly won't work:
+
+```powershell
+python -m http.server 8000
+```
+
+Then open http://localhost:8000. To play any puzzle as a practice round that isn't saved, add `?day=N`.
+
+## Deploying to GitHub Pages
+
+It's a static site with no build step:
+
+1. Push this folder to a GitHub repository.
+2. Go to **Settings → Pages → Build and deployment**, set **Source: Deploy from a branch**, pick `main` and `/ (root)`, and save.
+3. The game goes live at `https://<user>.github.io/<repo>/`.
+
+## How it works
+
+| File | Purpose |
+| --- | --- |
+| `index.html`, `style.css` | Layout and styling, including light and dark themes |
+| `js/capitals.js` | 194 capitals: the UN member states plus Vatican City |
+| `js/daily.js` | Turns the local date into a puzzle number and picks a capital with a seeded shuffle, so there are no repeats within a 194-day cycle |
+| `js/sliders.js` | Draggable degree bars with keyboard and touch support |
+| `js/map.js` | Equirectangular world map, crosshair and answer reveal |
+| `js/game.js` | Scoring, saved results and stats (in `localStorage`), sharing and the countdown |
+
+The map uses [d3](https://d3js.org) and [world-atlas](https://github.com/topojson/world-atlas) country shapes from the jsDelivr CDN.
+
+> Editing the capitals list (adding, removing or reordering entries) changes the future daily order. Fixing a coordinate in place is safe.

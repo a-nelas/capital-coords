@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Capital Coords</title>
+  <meta name="description" content="A daily geography game: drag the latitude and longitude bars to pinpoint today's capital city.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌍</text></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script type="module" src="js/game.js"></script>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <h1><span id="game-name">Capital Coords</span> <span id="puzzle-number" class="muted"></span></h1>
+      <p class="muted tagline">Pinpoint today's capital with latitude and longitude.</p>
+    </header>
+
+    <p id="practice" class="practice" hidden>
+      Practice round #<span id="practice-number"></span>. Results aren't saved.
+      <a href="./">Play today's capital →</a>
+    </p>
+
+    <section class="prompt" aria-live="polite">
+      <span id="eyebrow" class="eyebrow">Today's capital</span>
+      <h2 id="city">…</h2>
+      <p id="country" class="muted"></p>
+    </section>
+
+    <section class="board" aria-label="Coordinate picker">
+      <div id="lat-slider" class="lat-slider"></div>
+      <div id="map" class="map"></div>
+      <div class="corner" aria-hidden="true"></div>
+      <div id="lon-slider" class="lon-slider"></div>
+    </section>
+    <p id="map-error" class="muted small" hidden>The world map couldn't load, but the grid still works.</p>
+
+    <section id="controls" class="controls">
+      <div class="axis">
+        <span class="axis-name">Latitude</span>
+        <button type="button" class="nudge" data-axis="lat" data-nudge="-0.1" aria-label="Move latitude 0.1° south">−</button>
+        <output id="lat-value" class="axis-value"></output>
+        <button type="button" class="nudge" data-axis="lat" data-nudge="0.1" aria-label="Move latitude 0.1° north">+</button>
+      </div>
+      <div class="axis">
+        <span class="axis-name">Longitude</span>
+        <button type="button" class="nudge" data-axis="lon" data-nudge="-0.1" aria-label="Move longitude 0.1° west">−</button>
+        <output id="lon-value" class="axis-value"></output>
+        <button type="button" class="nudge" data-axis="lon" data-nudge="0.1" aria-label="Move longitude 0.1° east">+</button>
+      </div>
+      <button id="submit" type="button" class="primary">Lock in guess</button>
+      <p class="muted small hint">Drag the bars, or focus one and use the arrow keys (Shift for 1° steps). You get one guess a day.</p>
+    </section>
+
+    <section id="result" class="result" hidden aria-live="polite">
+      <div class="score-line">
+        <div>
+          <span id="score" class="score"></span><span class="muted"> / 5,000</span>
+        </div>
+        <span id="rating" class="rating"></span>
+      </div>
+      <div id="score-bar" class="score-bar"><span></span></div>
+      <p class="distance-line"><strong id="distance"></strong> from <span id="answer-city"></span></p>
+      <dl class="coords">
+        <div><dt>Your guess</dt><dd id="guess-coords"></dd></div>
+        <div><dt>Actual</dt><dd id="actual-coords"></dd></div>
+        <div><dt>Off by</dt><dd id="error-coords"></dd></div>
+      </dl>
+      <div class="share-row">
+        <button id="share" type="button" class="primary">Share result</button>
+        <p class="muted small">Next capital in <strong id="countdown" class="mono"></strong></p>
+      </div>
+      <dl id="stats" class="stats">
+        <div><dd id="stat-played"></dd><dt>Played</dt></div>
+        <div><dd id="stat-average"></dd><dt>Average</dt></div>
+        <div><dd id="stat-best"></dd><dt>Best</dt></div>
+        <div><dd id="stat-streak"></dd><dt>Streak</dt></div>
+      </dl>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+</body>
+</html>
